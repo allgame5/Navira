@@ -131,8 +131,8 @@ export function ProfileDialog({ profile, mcVersion }: { profile: Profile | null;
 
         <div className="col-span-2">
           <span className="mb-1.5 block text-sm font-semibold">Bild</span>
-          <div className="grid grid-cols-7 gap-2.5">
-            {[...Object.keys(PRESETS).map((p) => `preset:${p}`), ...(form.image.startsWith('file:') ? [form.image] : [])].slice(-7).map((image) => (
+          <div className="grid grid-cols-5 gap-2.5">
+            {[...Object.keys(PRESETS).map((p) => `preset:${p}`), ...(form.image.startsWith('file:') ? [form.image] : [])].map((image) => (
               <button
                 key={image}
                 type="button"

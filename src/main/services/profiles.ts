@@ -8,6 +8,8 @@ import { clampRam } from './settings.ts'
 
 const MAX_SESSIONS = 500
 
+const CITY_TEXT = 'Tief unter der Erde brennt noch Licht. Bleib leise.'
+
 const seed = (mcVersion: string, subtitle: string, image: string, order: number): Profile => ({
   id: randomUUID(),
   name: `${mcVersion} Fabric`,
@@ -26,17 +28,29 @@ const seed = (mcVersion: string, subtitle: string, image: string, order: number)
 
 const store: JsonStore<Profile[]> = new JsonStore<Profile[]>('profiles.json', () =>
   store.set([
-    seed('26.2', 'Klare Sicht über die Gipfel. Bereit für die nächste Welt.', 'dawn', 0),
-    seed('26.1.2', 'Ruhige Küste, tiefes Wasser, alles noch unentdeckt.', 'coast', 1),
-    seed('1.21.11', 'Eine lange Nacht im Schnee. Halte die Fackeln bereit.', 'frost', 2)
+    seed('26.2', 'Klare Sicht über die Gipfel. Bereit für die nächste Welt.', 'campfire', 0),
+    seed('26.1.2', 'Ruhige Küste, tiefes Wasser, alles noch unentdeckt.', 'bridge', 1),
+    seed('1.21.11', CITY_TEXT, 'city', 2)
   ])
 )
 const sessions = new JsonStore<PlaySession[]>('sessions.json', () => [])
 
-export const listProfiles = (): Profile[] => store.get()
+/** Bis 1.2.0 mitgelieferte Bilder und ihr Ersatz. */
+const REPLACED_IMAGES: Record<string, string> = {
+  'preset:dawn': 'preset:campfire', 'preset:coast': 'preset:bridge', 'preset:frost': 'preset:city',
+  'preset:forest': 'preset:bamboo', 'preset:ember': 'preset:dropper', 'preset:mesa': 'preset:autumn'
+}
+const OLD_FROST_TEXT = 'Eine lange Nacht im Schnee. Halte die Fackeln bereit.'
+
+export const listProfiles = (): Profile[] =>
+  store.get().map((p) => ({
+    ...p,
+    image: REPLACED_IMAGES[p.image] ?? p.image,
+    subtitle: p.image === 'preset:frost' && p.subtitle === OLD_FROST_TEXT ? CITY_TEXT : p.subtitle
+  }))
 
 export function getProfile(id: string): Profile {
-  const profile = store.get().find((p) => p.id === id)
+  const profile = listProfiles().find((p) => p.id === id)
   if (!profile) throw new Error('Dieses Profil gibt es nicht mehr.')
   return profile
 }
@@ -68,23 +82,23 @@ function sanitize(input: ProfileInput): ProfileInput {
 
 export function createProfile(input: ProfileInput): Profile {
   const profile: Profile = { ...sanitize(input), id: randomUUID(), createdAt: Date.now(), lastPlayed: null, playTimeSec: 0 }
-  store.set([...store.get(), profile])
+  store.set([...listProfiles(), profile])
   return profile
 }
 
 function patch(id: string, change: Partial<Profile>): Profile {
   const next = { ...getProfile(id), ...change }
-  store.set(store.get().map((p) => (p.id === id ? next : p)))
+  store.set(listProfiles().map((p) => (p.id === id ? next : p)))
   return next
 }
 
 export const updateProfile = (id: string, input: ProfileInput): Profile => patch(id, sanitize(input))
 
-export const deleteProfile = (id: string): void => void store.set(store.get().filter((p) => p.id !== id))
+export const deleteProfile = (id: string): void => void store.set(listProfiles().filter((p) => p.id !== id))
 
 export function recordSession(session: PlaySession): void {
   sessions.set([...sessions.get(), session].slice(-MAX_SESSIONS))
-  const profile = store.get().find((p) => p.id === session.profileId)
+  const profile = listProfiles().find((p) => p.id === session.profileId)
   if (profile) {
     patch(profile.id, { lastPlayed: session.start, playTimeSec: profile.playTimeSec + session.durationSec })
   }

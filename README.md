@@ -20,7 +20,6 @@ npm run dev
 | `npm run dist:dir` | Nur die entpackte `.exe`, schneller zum Ausprobieren |
 | `npm run release` | Bauen und als GitHub-Release veröffentlichen |
 | `npm run icon` | App-Icon aus dem Logo erzeugen |
-| `npm run art` | Hintergrundbilder neu rendern |
 
 ## Microsoft-Login
 
@@ -82,7 +81,6 @@ src/
       profiles.ts, settings.ts, crashes.ts, mods.ts
   preload/index.ts         Gibt nur die freigegebenen Methoden weiter
   renderer/src/            React-Oberfläche: views/, components/, store.ts; splash.ts für den Ladescreen
-scripts/generate-art.mjs   Rendert die Hintergrundbilder
 electron-builder.config.cjs  Installer und Update-Kanal
 tests/                     Tests für Kernlogik, Login und Updates
 ```

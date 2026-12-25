@@ -1,2 +1,2 @@
-- Discord Rich Presence: Dein Discord-Status zeigt, was du gerade spielst (abschaltbar in den Einstellungen)
-- Updates kommen jetzt aus dem neuen Repository allgame5/Navira
+- Acht neue Hintergrundbilder für deine Profile
+- Bestehende Profile bekommen automatisch ein neues Bild, eigene Bilder bleiben erhalten

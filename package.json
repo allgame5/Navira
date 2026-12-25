@@ -1,0 +1,46 @@
+{
+  "name": "navira-launcher",
+  "productName": "Navira Launcher",
+  "version": "1.1.0",
+  "description": "Schlichter Minecraft-Launcher mit Microsoft-Login, Fabric und Profilen",
+  "author": "Navira",
+  "license": "MIT",
+  "private": true,
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "npm run typecheck && electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "art": "node scripts/generate-art.mjs",
+    "dist": "npm run build && electron-builder --config electron-builder.config.cjs --win --publish never",
+    "dist:dir": "npm run build && electron-builder --config electron-builder.config.cjs --win dir --publish never",
+    "icon": "node scripts/generate-icon.mjs",
+    "release": "npm run build && electron-builder --config electron-builder.config.cjs --win --publish always"
+  },
+  "devDependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "fflate": "^0.8.4",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "zustand": "^5.1.1"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "repository": "github:allgame5/Navira"
+}

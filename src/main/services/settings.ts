@@ -1,0 +1,37 @@
+import os from 'node:os'
+import type { Settings } from '../../shared/types.ts'
+import { JsonStore } from '../core/store.ts'
+
+export const totalRamMb = (): number => Math.floor(os.totalmem() / 1024 / 1024)
+
+const defaults = (): Settings => ({
+  ramMb: Math.min(4096, Math.floor(totalRamMb() / 2)),
+  javaPath: null,
+  msClientId: '',
+  width: 1280,
+  height: 720,
+  fullscreen: false,
+  minimizeOnLaunch: true,
+  showSnapshots: false,
+  activeProfileId: null,
+  lastSeenRelease: null
+})
+
+const store = new JsonStore<Settings>('settings.json', defaults)
+
+export const clampRam = (mb: number): number => Math.round(Math.min(Math.max(mb, 1024), totalRamMb()))
+
+export const getSettings = (): Settings => ({ ...defaults(), ...store.get() })
+
+export function updateSettings(patch: Partial<Settings>): Settings {
+  const base = defaults()
+  const next = getSettings()
+  for (const key of Object.keys(base) as (keyof Settings)[]) {
+    if (patch[key] !== undefined) Object.assign(next, { [key]: patch[key] })
+  }
+  next.ramMb = clampRam(Number(next.ramMb) || base.ramMb)
+  next.width = Math.max(640, Math.round(Number(next.width) || base.width))
+  next.height = Math.max(480, Math.round(Number(next.height) || base.height))
+  next.msClientId = String(next.msClientId).trim()
+  return store.set(next)
+}

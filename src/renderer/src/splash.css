@@ -1,0 +1,36 @@
+@import '@fontsource-variable/manrope';
+
+* { margin: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; background: transparent; }
+body { color: #eef2fa; font-family: 'Manrope Variable', 'Segoe UI', system-ui, sans-serif; user-select: none; cursor: default; }
+
+.card {
+  -webkit-app-region: drag;
+  position: absolute;
+  inset: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(255 255 255 / 0.09);
+  border-radius: 32px;
+  background: radial-gradient(120% 80% at 50% 0%, #1a2540 0%, #0f1420 60%);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.5);
+  animation: in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: opacity 0.26s ease, transform 0.26s ease;
+}
+.card.done { opacity: 0; transform: scale(1.03); }
+
+#logo { width: 92px; height: 92px; animation: pulse 2.2s ease-in-out infinite; }
+#logo svg { display: block; width: 100%; height: 100%; }
+h1 { margin-top: 18px; font-size: 30px; font-weight: 800; letter-spacing: -0.025em; }
+
+.track { width: 190px; height: 4px; margin-top: 38px; overflow: hidden; border-radius: 9px; background: rgb(255 255 255 / 0.1); }
+#bar { position: relative; width: 6%; height: 100%; overflow: hidden; border-radius: 9px; background: #5b93ff; transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+#bar::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #ffffffb0, transparent); animation: shine 1.4s linear infinite; }
+#status { margin-top: 16px; height: 20px; font-size: 13px; color: #a3aec4; }
+
+@keyframes in { from { opacity: 0; transform: scale(0.96); } }
+@keyframes pulse { 50% { filter: drop-shadow(0 0 22px rgb(91 147 255 / 0.65)); } }
+@keyframes shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { *, ::after { animation: none !important; } }

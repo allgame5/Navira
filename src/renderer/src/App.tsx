@@ -1,0 +1,62 @@
+import { useEffect, useState } from 'react'
+import { LoginDialog } from './components/LoginDialog.tsx'
+import { ProfileDialog } from './components/ProfileDialog.tsx'
+import { Toasts } from './components/Toasts.tsx'
+import { TopBar } from './components/TopBar.tsx'
+import { UpdateBanner } from './components/UpdateBanner.tsx'
+import { imageUrl } from './images.ts'
+import { useActiveProfile, useSignedIn, useStore } from './store.ts'
+import { Browse } from './views/Browse.tsx'
+import { Home } from './views/Home.tsx'
+import { Login } from './views/Login.tsx'
+import { SettingsView } from './views/Settings.tsx'
+import { Stats } from './views/Stats.tsx'
+import { Versions } from './views/Versions.tsx'
+
+/** Blendet beim Profilwechsel das neue Bild weich über das alte. */
+function Backdrop({ src, dimmed }: { src: string; dimmed: boolean }) {
+  const [layers, setLayers] = useState([src])
+  useEffect(() => {
+    setLayers((l) => (l.at(-1) === src ? l : [...l.slice(-1), src]))
+  }, [src])
+  return (
+    <div className="absolute inset-0 -z-10 overflow-hidden">
+      <div className={`absolute inset-0 transition-[filter,scale] duration-500 ${dimmed ? 'scale-110 blur-2xl' : ''}`}>
+        {layers.map((layer) => (
+          <img key={layer} src={layer} alt="" className="animate-fade absolute inset-0 size-full object-cover" />
+        ))}
+      </div>
+      <div className="absolute inset-0 bg-linear-to-r from-[#070a10]/90 via-[#070a10]/45 to-transparent" />
+      <div className="absolute inset-0 bg-linear-to-t from-[#070a10]/90 via-transparent to-[#070a10]/55" />
+      <div className={`absolute inset-0 bg-base/70 transition-opacity duration-500 ${dimmed ? '' : 'opacity-0'}`} />
+    </div>
+  )
+}
+
+const VIEWS = { home: Home, versions: Versions, browse: Browse, stats: Stats, settings: SettingsView }
+
+export function App() {
+  const ready = useStore((s) => s.ready)
+  const view = useStore((s) => s.view)
+  const dialog = useStore((s) => s.dialog)
+  const profile = useActiveProfile()
+  const signedIn = useSignedIn()
+  const Current = VIEWS[view]
+  return (
+    <div className="relative isolate flex h-full flex-col">
+      <Backdrop src={imageUrl(profile?.image)} dimmed={!signedIn || view !== 'home'} />
+      {ready && (signedIn ? (
+        <div key="app" className="animate-fade flex min-h-0 flex-1 flex-col">
+          <TopBar />
+          <UpdateBanner />
+          <main key={view} className="animate-fade min-h-0 flex-1"><Current /></main>
+        </div>
+      ) : (
+        <div key="login" className="animate-fade min-h-0 flex-1"><Login /></div>
+      ))}
+      {dialog?.type === 'profile' && <ProfileDialog profile={dialog.profile} mcVersion={dialog.mcVersion} />}
+      {dialog?.type === 'login' && <LoginDialog />}
+      <Toasts />
+    </div>
+  )
+}

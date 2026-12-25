@@ -1,0 +1,187 @@
+import { spawn, type ChildProcess } from 'node:child_process'
+import type { GameState, Notice, Profile, Progress } from '../../shared/types.ts'
+import { createLogParser, launcherLog, log } from '../core/log.ts'
+import { activeSession } from './accounts.ts'
+import { buildCommand } from './command.ts'
+import { listCrashes } from './crashes.ts'
+import { install, type InstallRequest, type Installation } from './installer.ts'
+import { windowlessJava } from './java.ts'
+import { gameDirOf, getProfile, recordSession } from './profiles.ts'
+import { clampRam, getSettings } from './settings.ts'
+
+export interface GameEvents {
+  progress(p: Progress | null): void
+  state(s: GameState): void
+  notice(n: Omit<Notice, 'id' | 'time'>): void
+  profilesChanged(): void
+}
+
+let events: GameEvents
+let job: { key: string; abort: AbortController } | null = null
+const running = new Map<string, { child: ChildProcess; startedAt: number; stopped: boolean }>()
+
+export const initGame = (e: GameEvents): void => void (events = e)
+
+export const runningCount = (): number => running.size
+
+export const getGameStates = (): GameState[] => [
+  ...[...running].map(([key, r]): GameState => ({ key, status: 'running', startedAt: r.startedAt })),
+  ...(job && !running.has(job.key) ? [{ key: job.key, status: 'preparing' } as const] : [])
+]
+
+export const cancelJob = (): void => job?.abort.abort()
+
+/** Meldet Fortschritt höchstens zehnmal pro Sekunde und berechnet die Geschwindigkeit. */
+function progressReporter(key: string) {
+  let last = { time: 0, stage: '' }
+  let window = { time: Date.now(), bytes: 0 }
+  let speed = 0
+  return (stage: string, p?: { doneBytes: number; totalBytes: number }): void => {
+    const now = Date.now()
+    if (stage === last.stage && now - last.time < 100) return
+    if (stage !== last.stage) launcherLog('INFO', stage)
+    last = { time: now, stage }
+    if (p && now - window.time >= 1000) {
+      speed = Math.max(0, ((p.doneBytes - window.bytes) * 1000) / (now - window.time))
+      window = { time: now, bytes: p.doneBytes }
+    }
+    events.progress({
+      key,
+      stage,
+      percent: p?.totalBytes ? Math.min(100, (p.doneBytes / p.totalBytes) * 100) : 0,
+      doneBytes: p?.doneBytes ?? 0,
+      totalBytes: p?.totalBytes ?? 0,
+      bytesPerSec: p ? speed : 0
+    })
+  }
+}
+
+/** Es läuft immer nur ein Vorgang, damit sich zwei Downloads nicht dieselben Dateien überschreiben. */
+async function exclusive<T>(key: string, fn: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  if (job) throw new Error('Es läuft bereits ein Download oder Start. Warte kurz oder brich ihn ab.')
+  const abort = new AbortController()
+  job = { key, abort }
+  events.state({ key, status: 'preparing' })
+  try {
+    return await fn(abort.signal)
+  } catch (e) {
+    if (abort.signal.aborted) throw new Error('Abgebrochen.', { cause: e })
+    launcherLog('ERROR', (e as Error).message)
+    throw e
+  } finally {
+    job = null
+    events.progress(null)
+    const run = running.get(key)
+    events.state(run ? { key, status: 'running', startedAt: run.startedAt } : { key, status: 'idle' })
+  }
+}
+
+const requestFor = (p: Profile): InstallRequest => ({
+  mcVersion: p.mcVersion,
+  loader: p.loader,
+  fabricVersion: p.fabricVersion,
+  javaPath: getSettings().javaPath,
+  gameDir: gameDirOf(p)
+})
+
+export const installVersion = (mcVersion: string): Promise<void> => {
+  const key = `version:${mcVersion}`
+  return exclusive(key, async (signal) => {
+    await install({ mcVersion, loader: 'vanilla', fabricVersion: null, javaPath: getSettings().javaPath }, progressReporter(key), signal)
+    events.notice({ kind: 'success', title: `Minecraft ${mcVersion} ist installiert`, body: 'Du kannst die Version jetzt in einem Profil nutzen.' })
+  })
+}
+
+export const repair = (id: string): Promise<void> => {
+  const profile = getProfile(id)
+  return exclusive(id, async (signal) => {
+    await install({ ...requestFor(profile), fullCheck: true }, progressReporter(id), signal)
+    events.notice({ kind: 'success', title: `${profile.name} ist geprüft`, body: 'Alle Dateien stimmen mit ihren Prüfsummen überein.' })
+  })
+}
+
+export const launch = (id: string): Promise<void> => {
+  const profile = getProfile(id)
+  if (running.has(id)) return Promise.reject(new Error(`${profile.name} läuft bereits.`))
+  return exclusive(id, async (signal) => {
+    const report = progressReporter(id)
+    report('Anmeldung wird geprüft')
+    await activeSession()
+    const installation = await install(requestFor(profile), report, signal)
+    // Nach einem langen Download erneut holen, damit das Token beim Start sicher gültig ist.
+    const session = await activeSession()
+    signal.throwIfAborted()
+    report('Minecraft wird gestartet')
+    await start(profile, installation, session)
+  })
+}
+
+async function start(profile: Profile, installation: Installation, session: Awaited<ReturnType<typeof activeSession>>): Promise<void> {
+  const settings = getSettings()
+  const gameDir = gameDirOf(profile)
+  const { jvm, mainClass, game } = buildCommand(installation, session, {
+    gameDir,
+    ramMb: clampRam(profile.ramMb ?? settings.ramMb),
+    jvmArgs: profile.jvmArgs,
+    width: settings.width,
+    height: settings.height,
+    fullscreen: settings.fullscreen
+  })
+  const child = spawn(windowlessJava(installation.javaPath), [...jvm, mainClass, ...game], {
+    cwd: gameDir,
+    stdio: ['ignore', 'pipe', 'pipe']
+  })
+  await new Promise<void>((resolve, reject) => {
+    child.once('spawn', resolve)
+    child.once('error', (e) => reject(new Error(`Java konnte nicht gestartet werden: ${e.message}`)))
+  })
+
+  const startedAt = Date.now()
+  running.set(profile.id, { child, startedAt, stopped: false })
+  launcherLog('INFO', `${profile.name} gestartet (${installation.version.id}, PID ${child.pid})`)
+
+  const streams = [
+    [child.stdout!, createLogParser((e) => log({ ...e, profileId: profile.id }))],
+    [child.stderr!, createLogParser((e) => log({ ...e, profileId: profile.id }), 'ERROR')]
+  ] as const
+  for (const [stream, parser] of streams) {
+    stream.setEncoding('utf8').on('data', (c: string) => parser.push(c))
+  }
+  child.on('error', (e) => launcherLog('ERROR', e.message))
+  child.once('close', (code) => {
+    streams.forEach(([, parser]) => parser.end())
+    void finish(profile, startedAt, code).catch((e) => launcherLog('ERROR', `Spielende nicht erfasst: ${e.message}`))
+  })
+}
+
+async function finish(profile: Profile, startedAt: number, code: number | null): Promise<void> {
+  const stopped = running.get(profile.id)?.stopped ?? false
+  running.delete(profile.id)
+  const crashed = code !== 0 && !stopped
+  launcherLog(crashed ? 'ERROR' : 'INFO', `${profile.name} beendet (Code ${code ?? 'unbekannt'})`)
+  recordSession({
+    profileId: profile.id,
+    profileName: profile.name,
+    version: profile.mcVersion,
+    start: startedAt,
+    durationSec: Math.round((Date.now() - startedAt) / 1000),
+    crashed
+  })
+  events.profilesChanged()
+  events.state({ key: profile.id, status: 'idle' })
+  if (crashed) {
+    const report = (await listCrashes()).find((c) => c.profileId === profile.id && c.time >= startedAt)
+    events.notice({
+      kind: 'error',
+      title: `${profile.name} ist abgestürzt`,
+      body: report ? `${report.title}. Details unter Stats → Abstürze.` : `Beendet mit Code ${code}. Details unter Stats → Konsole.`
+    })
+  }
+}
+
+export function stopGame(id: string): void {
+  const run = running.get(id)
+  if (!run) return
+  run.stopped = true
+  run.child.kill()
+}

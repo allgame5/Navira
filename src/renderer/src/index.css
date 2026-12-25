@@ -1,0 +1,61 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/manrope';
+
+@theme {
+  --font-sans: 'Manrope Variable', 'Segoe UI', system-ui, sans-serif;
+  --color-ink: #eef2fa;
+  --color-muted: #a3aec4;
+  --color-base: #0b0e14;
+  --color-panel: #141924;
+  --color-accent: #2f6fed;
+  --color-accent-bright: #5b93ff;
+  --color-danger: #ff7a7a;
+  --color-ok: #58d39b;
+  --color-warn: #f5c062;
+  --animate-rise: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-fade: fade 0.7s ease both;
+  --animate-pop: pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.97); }
+  }
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    @apply bg-base text-ink font-sans antialiased overflow-hidden select-none;
+    color-scheme: dark;
+  }
+  button { @apply cursor-pointer; }
+  button:disabled { @apply cursor-not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-accent-bright); outline-offset: 2px; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #ffffff2e; border: 3px solid transparent; background-clip: padding-box; border-radius: 99px; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+  option { background: var(--color-panel); }
+}
+
+@utility drag { -webkit-app-region: drag; }
+@utility no-drag { -webkit-app-region: no-drag; }
+
+@utility glass {
+  background: rgb(18 23 34 / 0.62);
+  backdrop-filter: blur(22px) saturate(1.3);
+  border: 1px solid rgb(255 255 255 / 0.09);
+  box-shadow: 0 14px 40px rgb(0 0 0 / 0.32);
+}
+
+@utility field {
+  @apply w-full rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/70 transition-colors hover:border-white/20;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}

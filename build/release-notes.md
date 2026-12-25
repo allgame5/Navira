@@ -1,0 +1,4 @@
+- Neuer Name und neues Logo: Der Launcher heißt jetzt Navira Launcher
+- Ladebildschirm beim Start
+- Eigener Login-Screen für dein Microsoft-Konto
+- Updates direkt im Launcher laden und installieren

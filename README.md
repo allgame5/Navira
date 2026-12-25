@@ -38,26 +38,19 @@ Während der Anmeldung muss Port 3000 frei sein.
 
 Der Launcher sucht beim Start und über Einstellungen → Updates nach neuen Releases auf GitHub.
 
-**Einmalig einrichten**
-
-1. Ein **öffentliches** GitHub-Repository anlegen und eintragen:
-
-   ```powershell
-   npm pkg set repository="github:NAME/REPO"
-   ```
-
-2. Auf GitHub ein Zugriffstoken mit Schreibrecht für die Inhalte dieses Repositorys erstellen.
-
 **Für jede neue Version**
 
 1. `build/release-notes.md` anpassen. Der Text erscheint im Launcher unter „Was ist neu“.
 2. Version erhöhen, zum Beispiel mit `npm version minor --no-git-tag-version`.
-3. Token in der Sitzung setzen und veröffentlichen:
+3. Alles committen und mit `git push` hochladen.
+4. Veröffentlichen:
 
    ```powershell
-   $env:GH_TOKEN = "dein-token"
    npm run release
    ```
+
+Den Zugang liefert die GitHub CLI (einmalig `gh auth login`) oder ein Token in der Umgebungsvariable `GH_TOKEN`.
+Das Repository steht in der `package.json` unter `repository` und muss öffentlich sein.
 
 Das lädt Installer, Blockmap und `latest.yml` in ein Release namens `v<Version>`. Nur Installationen, die schon mit
 eingetragenem Repository gebaut wurden, finden Updates. Ohne Release oder ohne Internet startet der Launcher normal.

@@ -1,5 +1,2 @@
-- Neuer Name und neues Logo: Der Launcher heißt jetzt Navira Launcher
-- Ladebildschirm beim Start
-- Eigener Login-Screen für dein Microsoft-Konto
-- Updates direkt im Launcher laden und installieren
-- Discord Rich Presence, abschaltbar in den Einstellungen
+- Discord Rich Presence: Dein Discord-Status zeigt, was du gerade spielst (abschaltbar in den Einstellungen)
+- Updates kommen jetzt aus dem neuen Repository allgame5/Navira

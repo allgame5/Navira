@@ -12,6 +12,7 @@ const defaults = (): Settings => ({
   height: 720,
   fullscreen: false,
   minimizeOnLaunch: true,
+  discordPresence: true,
   showSnapshots: false,
   activeProfileId: null,
   lastSeenRelease: null

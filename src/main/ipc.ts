@@ -9,6 +9,7 @@ import { clearLogs, getLogs } from './core/log.ts'
 import * as accounts from './services/accounts.ts'
 import { MS_CLIENT_ID } from './services/auth-config.ts'
 import * as crashes from './services/crashes.ts'
+import { syncDiscord } from './services/discord.ts'
 import * as game from './services/game.ts'
 import * as java from './services/java.ts'
 import * as manifest from './services/manifest.ts'
@@ -25,7 +26,10 @@ interface Context {
 }
 
 export function registerIpc({ window, emit, isTrusted, rendererReady }: Context): void {
-  const profilesChanged = (): void => emit('profiles', profiles.listProfiles())
+  const profilesChanged = (): void => {
+    emit('profiles', profiles.listProfiles())
+    syncDiscord()
+  }
 
   const pick = async (options: OpenDialogOptions): Promise<string | null> => {
     const { canceled, filePaths } = await dialog.showOpenDialog(window(), options)
@@ -41,7 +45,11 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
     }),
 
     getSettings: async () => settings.getSettings(),
-    updateSettings: async (patch) => settings.updateSettings(patch),
+    updateSettings: async (patch) => {
+      const next = settings.updateSettings(patch)
+      syncDiscord()
+      return next
+    },
 
     listProfiles: async () => profiles.listProfiles(),
     createProfile: async (input) => {

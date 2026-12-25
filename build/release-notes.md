@@ -2,3 +2,4 @@
 - Ladebildschirm beim Start
 - Eigener Login-Screen für dein Microsoft-Konto
 - Updates direkt im Launcher laden und installieren
+- Discord Rich Presence, abschaltbar in den Einstellungen

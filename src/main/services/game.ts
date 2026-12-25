@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import type { GameState, Notice, Profile, Progress } from '../../shared/types.ts'
 import { createLogParser, launcherLog, log } from '../core/log.ts'
+import type { PlayInfo } from '../core/presence.ts'
 import { activeSession } from './accounts.ts'
 import { buildCommand } from './command.ts'
 import { listCrashes } from './crashes.ts'
@@ -17,8 +18,8 @@ export interface GameEvents {
 }
 
 let events: GameEvents
-let job: { key: string; abort: AbortController } | null = null
-const running = new Map<string, { child: ChildProcess; startedAt: number; stopped: boolean }>()
+let job: { key: string; abort: AbortController; launching: PlayInfo | null } | null = null
+const running = new Map<string, { profile: Profile; child: ChildProcess; startedAt: number; stopped: boolean }>()
 
 export const initGame = (e: GameEvents): void => void (events = e)
 
@@ -28,6 +29,12 @@ export const getGameStates = (): GameState[] => [
   ...[...running].map(([key, r]): GameState => ({ key, status: 'running', startedAt: r.startedAt })),
   ...(job && !running.has(job.key) ? [{ key: job.key, status: 'preparing' } as const] : [])
 ]
+
+/** Das zuletzt gestartete Spiel, auch während es noch startet. Reparaturen und reine Downloads zählen nicht. */
+export const currentPlay = (): PlayInfo | null => {
+  const latest = [...running.values()].at(-1)
+  return latest ? { profile: latest.profile, since: latest.startedAt } : (job?.launching ?? null)
+}
 
 export const cancelJob = (): void => job?.abort.abort()
 
@@ -57,10 +64,10 @@ function progressReporter(key: string) {
 }
 
 /** Es läuft immer nur ein Vorgang, damit sich zwei Downloads nicht dieselben Dateien überschreiben. */
-async function exclusive<T>(key: string, fn: (signal: AbortSignal) => Promise<T>): Promise<T> {
+async function exclusive<T>(key: string, fn: (signal: AbortSignal) => Promise<T>, launching: PlayInfo | null = null): Promise<T> {
   if (job) throw new Error('Es läuft bereits ein Download oder Start. Warte kurz oder brich ihn ab.')
   const abort = new AbortController()
-  job = { key, abort }
+  job = { key, abort, launching }
   events.state({ key, status: 'preparing' })
   try {
     return await fn(abort.signal)
@@ -113,7 +120,7 @@ export const launch = (id: string): Promise<void> => {
     signal.throwIfAborted()
     report('Minecraft wird gestartet')
     await start(profile, installation, session)
-  })
+  }, { profile, since: Date.now() })
 }
 
 async function start(profile: Profile, installation: Installation, session: Awaited<ReturnType<typeof activeSession>>): Promise<void> {
@@ -137,7 +144,7 @@ async function start(profile: Profile, installation: Installation, session: Awai
   })
 
   const startedAt = Date.now()
-  running.set(profile.id, { child, startedAt, stopped: false })
+  running.set(profile.id, { profile, child, startedAt, stopped: false })
   launcherLog('INFO', `${profile.name} gestartet (${installation.version.id}, PID ${child.pid})`)
 
   const streams = [

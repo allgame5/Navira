@@ -84,6 +84,7 @@ src/
       installer.ts         Client, Bibliotheken, Assets, Natives
       java.ts              Java finden oder Mojang-Laufzeit laden
       command.ts, game.ts  Startbefehl, Prozess, Spielzeit, Abstürze
+      discord.ts           Discord-Status, App-ID und Bildname in discord-config.ts
       updater.ts           Auto-Updates über GitHub Releases
       profiles.ts, settings.ts, crashes.ts, mods.ts
   preload/index.ts         Gibt nur die freigegebenen Methoden weiter

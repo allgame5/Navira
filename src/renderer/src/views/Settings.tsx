@@ -85,6 +85,9 @@ export function SettingsView() {
                 <input className="field font-mono" spellCheck={false} value={draft.msClientId} placeholder="00000000-0000-0000-0000-000000000000" onChange={(e) => edit({ msClientId: e.target.value })} onBlur={commit('msClientId')} />
               </Field>
             </Section>
+            <Section title="Discord">
+              <Toggle label="Discord Rich Presence" hint="Zeigt in deinem Discord-Status, was du gerade spielst." checked={settings.discordPresence} onChange={(discordPresence) => saveSettings({ discordPresence })} />
+            </Section>
             <Section title="Updates">
               <div className="flex items-center gap-4">
                 <p className="min-w-0 flex-1 text-sm" role="status">

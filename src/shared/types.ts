@@ -33,6 +33,7 @@ export interface Settings {
   height: number
   fullscreen: boolean
   minimizeOnLaunch: boolean
+  discordPresence: boolean
   showSnapshots: boolean
   activeProfileId: string | null
   lastSeenRelease: string | null

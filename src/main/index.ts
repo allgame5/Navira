@@ -10,6 +10,7 @@ import { migrateData } from './core/migrate.ts'
 import { initPaths, paths } from './core/paths.ts'
 import { registerIpc } from './ipc.ts'
 import { refreshExpiring, setAccountListener } from './services/accounts.ts'
+import { syncDiscord } from './services/discord.ts'
 import { getGameStates, initGame, runningCount } from './services/game.ts'
 import { latestRelease } from './services/manifest.ts'
 import { listProfiles } from './services/profiles.ts'
@@ -74,6 +75,7 @@ function connectServices(rendererReady: () => void): void {
     progress: (p) => emit('progress', p),
     state: (s) => {
       emit('gameState', s)
+      syncDiscord()
       if (s.status === 'idle' && runningCount() === 0 && visible && win && !win.isVisible()) app.quit()
     },
     notice: notify,
@@ -108,6 +110,7 @@ async function boot(): Promise<void> {
   await splash.close()
   visible = true
   await fadeIn(win)
+  syncDiscord()
 
   setInterval(() => void refreshExpiring(), TOKEN_CHECK_MS)
   checkForRelease().catch((e: Error) => launcherLog('WARN', `Versionsprüfung nicht möglich: ${e.message}`))

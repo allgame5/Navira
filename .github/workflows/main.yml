@@ -25,14 +25,14 @@ jobs:
         include:
           - os: ubuntu-latest
             name: linux
-            args: --linux AppImage deb rpm
+            args: --linux AppImage deb rpm -c.linux.artifactName='Navira-Launcher-${version}-${arch}.${ext}'
           - os: windows-latest
             name: windows
             args: --win nsis
           - os: macos-latest
             name: macos
             # zip wird für Auto-Updates auf macOS gebraucht
-            args: --mac dmg zip --x64 --arm64
+            args: --mac dmg zip --x64 --arm64 -c.mac.artifactName='Navira-Launcher-${version}-${arch}.${ext}'
 
     steps:
       - uses: actions/checkout@v7
@@ -54,10 +54,18 @@ jobs:
 
       - run: npm ci
 
-      # Entfernen, falls dein "build"-Script selbst schon electron-builder startet
-      - name: App bauen
-        run: npm run build --if-present
+      - name: Pflichtdateien prüfen
+        shell: bash
+        run: |
+          for f in build/icon.png release-notes.md; do
+            [ -f "$f" ] || { echo "::error::$f fehlt im Repository"; exit 1; }
+          done
 
+      # Muss den Ordner "out" erzeugen, aber nicht selbst electron-builder starten
+      - name: App bauen
+        run: npm run build
+
+      # artifactName ohne Leerzeichen, weil GitHub sie ersetzt und der Updater die Datei sonst nicht findet
       - name: Installer erstellen
         run: npx electron-builder ${{ matrix.args }} --publish never
 
@@ -65,7 +73,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: dist-${{ matrix.name }}
-          # "release" muss zu directories.output in der electron-builder-Config passen
           path: |
             release/*.AppImage
             release/*.deb
@@ -74,7 +81,8 @@ jobs:
             release/*.dmg
             release/*.zip
             release/*.blockmap
-            release/latest*.yml
+            release/*.yml
+            !release/builder-debug.yml
           if-no-files-found: error
           retention-days: 7
 
@@ -87,6 +95,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Wird für release-notes.md gebraucht
+      - uses: actions/checkout@v7
+
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
@@ -102,7 +113,7 @@ jobs:
           files: |
             artifacts/*
             SHA256SUMS.txt
-          generate_release_notes: true
+          body_path: release-notes.md
           fail_on_unmatched_files: true
           # Tags wie v1.2.0-beta.1 werden als Pre-Release markiert
           prerelease: ${{ contains(github.ref_name, '-') }}

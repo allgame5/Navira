@@ -76,9 +76,9 @@ jobs:
       - name: Installer erstellen
         # bash auch unter Windows, weil PowerShell Argumente wie -c.xyz zerlegen kann
         shell: bash
-        # Ausgabeordner fest auf "release", egal was in der electron-builder-Konfiguration steht
+        # --config ist nötig, electron-builder findet electron-builder.config.cjs nicht von selbst
         run: |
-          npx electron-builder ${{ matrix.args }} -c.directories.output=release --publish never
+          npx electron-builder --config electron-builder.config.cjs ${{ matrix.args }} --publish never
           ls -lh release
 
       - name: Artefakte hochladen

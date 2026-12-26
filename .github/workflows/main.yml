@@ -6,81 +6,103 @@ on:
       - 'v*'
   workflow_dispatch:
 
+# Standardmäßig nur lesen, Schreibrechte bekommt nur der Release-Job
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
             name: linux
+            args: --linux AppImage deb rpm
           - os: windows-latest
             name: windows
+            args: --win nsis
           - os: macos-latest
             name: macos
-
-    runs-on: ${{ matrix.os }}
+            # zip wird für Auto-Updates auf macOS gebraucht
+            args: --mac dmg zip --x64 --arm64
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: 'npm'
+          cache: npm
+
+      - name: Tag und package.json vergleichen
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME passt nicht zur package.json-Version $VERSION"
+            exit 1
+          fi
 
       - run: npm ci
 
-      - name: Build & Package
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if [ "${{ matrix.name }}" = "linux" ]; then
-            npx electron-builder --linux AppImage deb rpm --publish never
-          fi
-        shell: bash
+      # Entfernen, falls dein "build"-Script selbst schon electron-builder startet
+      - name: App bauen
+        run: npm run build --if-present
 
-      - name: Build Windows
-        if: matrix.name == 'windows'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --win nsis --publish never
-        shell: pwsh
+      - name: Installer erstellen
+        run: npx electron-builder ${{ matrix.args }} --publish never
 
-      - name: Build macOS
-        if: matrix.name == 'macos'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --mac dmg --publish never
-        shell: bash
-
-      - name: Upload Artifacts
-        uses: actions/upload-artifact@v4
+      - name: Artefakte hochladen
+        uses: actions/upload-artifact@v7
         with:
           name: dist-${{ matrix.name }}
+          # "release" muss zu directories.output in der electron-builder-Config passen
           path: |
             release/*.AppImage
             release/*.deb
             release/*.rpm
             release/*.exe
             release/*.dmg
-          if-no-files-found: ignore
+            release/*.zip
+            release/*.blockmap
+            release/latest*.yml
+          if-no-files-found: error
+          retention-days: 7
 
   release:
+    name: Release
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
+          merge-multiple: true
 
-      - name: Publish Release
-        uses: softprops/action-gh-release@v2
+      - name: Checksummen erstellen
+        working-directory: artifacts
+        run: sha256sum -- * > ../SHA256SUMS.txt
+
+      - name: Release veröffentlichen
+        uses: softprops/action-gh-release@v3
         with:
-          files: artifacts/**/*
+          files: |
+            artifacts/*
+            SHA256SUMS.txt
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          # Tags wie v1.2.0-beta.1 werden als Pre-Release markiert
+          prerelease: ${{ contains(github.ref_name, '-') }}

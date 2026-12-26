@@ -93,9 +93,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Legt die Dateien in installers/<version>/ ab. Es wird KEIN Release erstellt.
+  # Legt die Dateien im getrennten Branch "installers" unter installers/<version>/ ab.
+  # main und die Builds bleiben davon unberührt. Es wird KEIN Release erstellt.
   installers:
-    name: In installers/ ablegen
+    name: Im Branch installers ablegen
     needs: [version, build]
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -107,12 +108,21 @@ jobs:
       cancel-in-progress: false
     env:
       VERSION: ${{ needs.version.outputs.version }}
-      BRANCH: ${{ github.event.repository.default_branch }}
+      BRANCH: installers
+      # Alte Installer nicht jedes Mal herunterladen
+      GIT_LFS_SKIP_SMUDGE: 1
     steps:
-      # Bei einem Tag gibt es keinen Branch, daher immer den Standard-Branch nehmen
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.repository.default_branch }}
+
+      # Der Branch hat keine gemeinsame Historie mit main und enthält nur Installer
+      - name: Zum Installer-Branch wechseln
+        run: |
+          if [ -n "$(git ls-remote --heads origin "refs/heads/$BRANCH")" ]; then
+            git fetch --depth=1 origin "$BRANCH"
+            git checkout -B "$BRANCH" FETCH_HEAD
+          else
+            git switch --orphan "$BRANCH"
+          fi
 
       - uses: actions/download-artifact@v8
         with:
@@ -147,6 +157,5 @@ jobs:
             echo "Keine Änderungen"
             exit 0
           fi
-          git commit -m "Installer für $VERSION hinzugefügt [skip ci]"
-          git pull --rebase origin "$BRANCH"
-          git push origin "HEAD:$BRANCH"
+          git commit -m "Installer für $VERSION hinzugefügt"
+          git push origin "HEAD:refs/heads/$BRANCH"

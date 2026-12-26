@@ -3,7 +3,7 @@
   "productName": "Navira Launcher",
   "version": "1.3.0",
   "description": "Schlichter Minecraft-Launcher mit Microsoft-Login, Fabric und Profilen",
-  "author": "Navira",
+  "author": "CodeflashEU <support@codeflash.eu>",
   "license": "MIT",
   "private": true,
   "main": "out/main/index.js",

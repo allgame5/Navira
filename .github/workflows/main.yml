@@ -6,7 +6,7 @@ on:
       - 'v*'
   workflow_dispatch:
 
-# Standardmäßig nur lesen, Schreibrechte bekommt nur der Release-Job
+# Standardmäßig nur lesen, Schreibrechte bekommt nur der Ablage-Job
 permissions:
   contents: read
 
@@ -15,8 +15,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  version:
+    name: Version ermitteln
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version lesen und mit Tag vergleichen
+        id: version
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME passt nicht zur package.json-Version $VERSION"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build (${{ matrix.name }})
+    needs: version
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -42,30 +62,17 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Tag und package.json vergleichen
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        run: |
-          VERSION="$(node -p "require('./package.json').version")"
-          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME passt nicht zur package.json-Version $VERSION"
-            exit 1
-          fi
-
       - run: npm ci
 
       - name: Pflichtdateien prüfen
         shell: bash
         run: |
-          for f in build/icon.png release-notes.md; do
-            [ -f "$f" ] || { echo "::error::$f fehlt im Repository"; exit 1; }
-          done
+          [ -f build/icon.png ] || { echo "::error::build/icon.png fehlt im Repository"; exit 1; }
 
       # Muss den Ordner "out" erzeugen, aber nicht selbst electron-builder starten
       - name: App bauen
         run: npm run build
 
-      # artifactName ohne Leerzeichen, weil GitHub sie ersetzt und der Updater die Datei sonst nicht findet
       - name: Installer erstellen
         run: npx electron-builder ${{ matrix.args }} --publish never
 
@@ -86,34 +93,60 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  release:
-    name: Release
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+  # Legt die Dateien in installers/<version>/ ab. Es wird KEIN Release erstellt.
+  installers:
+    name: In installers/ ablegen
+    needs: [version, build]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: write
+    # Zwei Läufe sollen nicht gleichzeitig pushen
+    concurrency:
+      group: installers-commit
+      cancel-in-progress: false
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      BRANCH: ${{ github.event.repository.default_branch }}
     steps:
-      # Wird für release-notes.md gebraucht
+      # Bei einem Tag gibt es keinen Branch, daher immer den Standard-Branch nehmen
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
 
       - uses: actions/download-artifact@v8
         with:
-          path: artifacts
+          path: ${{ runner.temp }}/artifacts
           merge-multiple: true
 
-      - name: Checksummen erstellen
-        working-directory: artifacts
-        run: sha256sum -- * > ../SHA256SUMS.txt
+      - name: Dateien einsortieren
+        run: |
+          TARGET="installers/$VERSION"
+          # Ein erneuter Build derselben Version ersetzt die alten Dateien
+          rm -rf "$TARGET"
+          mkdir -p "$TARGET"
+          mv "$RUNNER_TEMP"/artifacts/* "$TARGET"/
+          cd "$TARGET"
+          sha256sum -- * > "$RUNNER_TEMP/SHA256SUMS.txt"
+          mv "$RUNNER_TEMP/SHA256SUMS.txt" .
+          ls -lh
 
-      - name: Release veröffentlichen
-        uses: softprops/action-gh-release@v3
-        with:
-          files: |
-            artifacts/*
-            SHA256SUMS.txt
-          body_path: release-notes.md
-          fail_on_unmatched_files: true
-          # Tags wie v1.2.0-beta.1 werden als Pre-Release markiert
-          prerelease: ${{ contains(github.ref_name, '-') }}
+      # Git LFS, weil GitHub normale Dateien über 100 MB ablehnt
+      - name: Committen und pushen
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git lfs install --local
+          for ext in exe dmg zip AppImage deb rpm blockmap; do
+            git lfs track "installers/**/*.$ext"
+          done
+          git add .gitattributes
+          # -f, falls .gitignore z. B. *.exe ausschließt
+          git add -f -A "installers/$VERSION"
+          if git diff --cached --quiet; then
+            echo "Keine Änderungen"
+            exit 0
+          fi
+          git commit -m "Installer für $VERSION hinzugefügt [skip ci]"
+          git pull --rebase origin "$BRANCH"
+          git push origin "HEAD:$BRANCH"

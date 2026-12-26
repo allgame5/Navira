@@ -1,0 +1,9 @@
+version: 1.3.0
+files:
+  - url: Navira-Launcher-Setup-1.3.0.exe
+    sha512: swX3SyTlSonWf2VY2VLtmCX317lCk+wJ7jPHncgm8dAoPyLk17cWn0mF1Ty9fmi/sjywLmQjJNUHnv+AbjCeHw==
+    size: 123457441
+path: Navira-Launcher-Setup-1.3.0.exe
+sha512: swX3SyTlSonWf2VY2VLtmCX317lCk+wJ7jPHncgm8dAoPyLk17cWn0mF1Ty9fmi/sjywLmQjJNUHnv+AbjCeHw==
+releaseNotes: "- Acht neue Hintergrundbilder für deine Profile\r\n- Bestehende Profile bekommen automatisch ein neues Bild, eigene Bilder bleiben erhalten\r\n"
+releaseDate: '2026-12-26T16:24:45.001Z'

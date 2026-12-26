@@ -1,0 +1,18 @@
+version: 1.3.0
+files:
+  - url: Navira-Launcher-1.3.0-x86_64.AppImage
+    sha512: +GrbEAiocssFjnearLbJE+ZUFfu6P387f9FyW4YNKOcngg29AhWei5vssq/gh6ogktpfEwN9/e/9UgbtSPvU0w==
+    size: 128110283
+    blockMapSize: 134879
+  - url: Navira-Launcher-1.3.0-amd64.deb
+    sha512: H6ilW+1IEhzYBKtQ4s5Piav/ekb5ZvO7Pnv+4Xwrfs2q/RZ4OCJSReS5sCmOQMAcGbFKLrzKQQ3gqPleGAlSiQ==
+    size: 104002476
+  - url: Navira-Launcher-1.3.0-x86_64.rpm
+    sha512: Yv3MccozYX7H5b1OSM50ePzUYQ04nSk9fR4X0EzIcDniB4xJN6/qSH7JBX0QCGGAXPm9Ozb2uxFp8E6kCrO3Ow==
+    size: 92197930
+path: Navira-Launcher-1.3.0-x86_64.AppImage
+sha512: +GrbEAiocssFjnearLbJE+ZUFfu6P387f9FyW4YNKOcngg29AhWei5vssq/gh6ogktpfEwN9/e/9UgbtSPvU0w==
+releaseNotes: |
+  - Acht neue Hintergrundbilder für deine Profile
+  - Bestehende Profile bekommen automatisch ein neues Bild, eigene Bilder bleiben erhalten
+releaseDate: '2026-12-26T16:25:47.355Z'

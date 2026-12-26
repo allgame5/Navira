@@ -103,6 +103,8 @@ jobs:
   installers:
     name: Im Branch installers ablegen
     needs: [version, build]
+    # Läuft auch, wenn einzelne Builds fehlschlagen oder abgebrochen werden (z. B. macOS)
+    if: ${{ always() && needs.version.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -137,14 +139,28 @@ jobs:
       - name: Dateien einsortieren
         run: |
           TARGET="installers/$VERSION"
-          # Ein erneuter Build derselben Version ersetzt die alten Dateien
-          rm -rf "$TARGET"
+          NEW="$RUNNER_TEMP/artifacts"
+          SUMS="$RUNNER_TEMP/SHA256SUMS.txt"
+          if [ -z "$(ls -A "$NEW" 2>/dev/null)" ]; then
+            echo "::error::Kein einziger Build war erfolgreich, es gibt nichts abzulegen"
+            exit 1
+          fi
+          for entry in Windows:exe macOS:dmg Linux:AppImage; do
+            if ! ls "$NEW"/*."${entry#*:}" >/dev/null 2>&1; then
+              echo "::warning::${entry%%:*} fehlt in diesem Lauf"
+            fi
+          done
+          (cd "$NEW" && sha256sum -- *) > "$SUMS"
+          # Neue Dateien ersetzen gleichnamige alte, Dateien anderer Systeme bleiben samt Prüfsumme erhalten
           mkdir -p "$TARGET"
-          mv "$RUNNER_TEMP"/artifacts/* "$TARGET"/
-          cd "$TARGET"
-          sha256sum -- * > "$RUNNER_TEMP/SHA256SUMS.txt"
-          mv "$RUNNER_TEMP/SHA256SUMS.txt" .
-          ls -lh
+          if [ -f "$TARGET/SHA256SUMS.txt" ]; then
+            while read -r sum file; do
+              if [ ! -e "$NEW/$file" ]; then echo "$sum  $file" >> "$SUMS"; fi
+            done < "$TARGET/SHA256SUMS.txt"
+          fi
+          mv -f "$NEW"/* "$TARGET"/
+          mv -f "$SUMS" "$TARGET"/SHA256SUMS.txt
+          ls -lh "$TARGET"
 
       # Git LFS, weil GitHub normale Dateien über 100 MB ablehnt
       - name: Committen und pushen

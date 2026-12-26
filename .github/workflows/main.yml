@@ -25,7 +25,7 @@ jobs:
         include:
           - os: ubuntu-latest
             name: linux
-            args: --linux AppImage deb rpm -c.linux.artifactName='Navira-Launcher-${version}-${arch}.${ext}' -c.linux.maintainer='CodeflashNET <support@codeflash.eu>'
+            args: --linux AppImage deb rpm -c.linux.artifactName='Navira-Launcher-${version}-${arch}.${ext}' -c.linux.maintainer='CodeflashEU <support@codeflash.eu>'
           - os: windows-latest
             name: windows
             args: --win nsis

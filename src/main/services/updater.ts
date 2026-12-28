@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { UpdateState } from '../../shared/types.ts'
 import { launcherLog } from '../core/log.ts'
 import { describeUpdateError, plainNotes } from '../core/update-info.ts'
+import { t } from '../../shared/i18n.ts'
 
 const { autoUpdater, CancellationToken } = electronUpdater
 
@@ -30,13 +31,13 @@ export function initUpdater(onChange: typeof publish, busy: typeof isBusy): void
   autoUpdater.autoInstallOnAppQuit = true
   autoUpdater.on('download-progress', (p) => set({ percent: p.percent, bytesPerSec: p.bytesPerSecond }))
   // Fehler kommen zusätzlich über die Promises an; ohne Listener würde das Ereignis die App beenden.
-  autoUpdater.on('error', (e) => launcherLog('WARN', `Updater: ${describeUpdateError(e).message}`))
+  autoUpdater.on('error', (e) => launcherLog('WARN', t('Updater: {0}', describeUpdateError(e).message)))
 }
 
 /** Updates gibt es nur in der gebauten App, für die beim Bauen ein GitHub-Repository eingetragen war. */
 function unsupportedReason(): string | null {
-  if (!app.isPackaged) return 'Updates gibt es nur in der installierten App, nicht im Entwicklungsmodus.'
-  if (!existsSync(join(process.resourcesPath, 'app-update.yml'))) return 'Für diese Version ist kein Update-Kanal eingerichtet.'
+  if (!app.isPackaged) return t('Updates gibt es nur in der installierten App, nicht im Entwicklungsmodus.')
+  if (!existsSync(join(process.resourcesPath, 'app-update.yml'))) return t('Für diese Version ist kein Update-Kanal eingerichtet.')
   return null
 }
 
@@ -52,9 +53,9 @@ async function check(): Promise<UpdateState> {
   set({ status: 'checking', message: null })
   try {
     const result = await autoUpdater.checkForUpdates()
-    if (!result?.isUpdateAvailable) return set({ status: 'current', version: null, message: 'Du hast die neueste Version.' })
+    if (!result?.isUpdateAvailable) return set({ status: 'current', version: null, message: t('Du hast die neueste Version.') })
     const { version, releaseNotes } = result.updateInfo
-    launcherLog('INFO', `Update ${version} ist verfügbar`)
+    launcherLog('INFO', t('Update {0} ist verfügbar', version))
     return set({ status: 'available', version, notes: plainNotes(releaseNotes), percent: 0 })
   } catch (e) {
     const { noRelease, message } = describeUpdateError(e)
@@ -86,9 +87,9 @@ export const cancelUpdate = (): void => download?.cancel()
 
 function apply(byUser: boolean): void {
   if (isBusy()) {
-    if (byUser) throw new Error('Beende zuerst Minecraft und laufende Downloads.')
+    if (byUser) throw new Error(t('Beende zuerst Minecraft und laufende Downloads.'))
     return
   }
-  launcherLog('INFO', `Update ${state.version} wird installiert`)
+  launcherLog('INFO', t('Update {0} wird installiert', state.version))
   autoUpdater.quitAndInstall(true, true)
 }

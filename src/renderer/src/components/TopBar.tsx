@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Bell, Check, LogOut, Plus, Settings as Gear } from 'lucide-react'
+import { Bell, Check, LogOut, MessageCircle, Plus, Settings as Gear } from 'lucide-react'
 import { APP_NAME } from '../../../shared/brand.ts'
-import { api, attempt, openDialog, setView, useStore, type View } from '../store.ts'
+import { api, attempt, hideSocials, openDialog, setView, showSocials, useStore, type View } from '../store.ts'
 import { formatDateTime } from '../format.ts'
 import { Logo } from './Logo.tsx'
 import { NoticeIcon } from './Toasts.tsx'
-import { Avatar, IconButton } from './ui.tsx'
+import { Avatar, IconButton, Pill } from './ui.tsx'
 import { WindowControls } from './WindowControls.tsx'
+import { t } from '../../../shared/i18n.ts'
 
 const TABS: { view: View; label: string }[] = [
   { view: 'home', label: 'Home' },
+  { view: 'instances', label: 'Instanzen' },
   { view: 'versions', label: 'Versions' },
   { view: 'browse', label: 'Browse' },
   { view: 'stats', label: 'Stats' }
@@ -34,11 +36,24 @@ function Popover({ button, children }: { button: (toggle: () => void, open: bool
     <div ref={ref} className="relative">
       {button(() => setOpen(!open), open)}
       {open && (
-        <div className="animate-pop absolute top-12 right-0 z-40 w-80 rounded-2xl border border-white/10 bg-panel/95 p-2 shadow-2xl backdrop-blur-xl">
+        <div className="animate-pop absolute top-13 right-0 z-40 w-80 rounded-3xl glass bg-panel/92! p-2">
           {children(() => setOpen(false))}
         </div>
       )}
     </div>
+  )
+}
+
+function SocialsButton() {
+  const enabled = useStore((s) => s.settings?.socials ?? false)
+  const unread = useStore((s) => (s.socials?.friends ?? []).reduce((n, f) => n + f.unread, 0) + (s.socials?.incoming.length ?? 0))
+  const open = useStore((s) => s.socialsOpen)
+  if (!enabled) return null
+  return (
+    <IconButton aria-expanded={open} label={unread ? t('NaviraSocials, {0} neu', unread) : 'NaviraSocials'} className="relative" onClick={() => (open ? hideSocials() : showSocials())}>
+      <MessageCircle size={18} />
+      {unread > 0 && <span className="absolute -top-0.5 -right-0.5 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
+    </IconButton>
   )
 }
 
@@ -49,7 +64,7 @@ function Notifications() {
     <Popover
       button={(toggle, open) => (
         <IconButton
-          label={unread ? `Benachrichtigungen, ${unread} neu` : 'Benachrichtigungen'}
+          label={unread ? t('Benachrichtigungen, {0} neu', unread) : t('Benachrichtigungen')}
           aria-expanded={open}
           className="relative"
           onClick={() => { useStore.setState({ unread: 0 }); toggle() }}
@@ -74,7 +89,7 @@ function Notifications() {
             ))}
           </ul>
         ) : (
-          <p className="p-4 text-sm text-muted">Hier erscheinen Downloads, Abstürze und neue Minecraft-Versionen.</p>
+          <p className="p-4 text-sm text-muted">{t('Hier erscheinen Downloads, Abstürze und neue Minecraft-Versionen.')}</p>
         )
       }
     </Popover>
@@ -90,7 +105,7 @@ function AccountMenu() {
   return (
     <Popover
       button={(toggle, open) => (
-        <button type="button" aria-label={`Account: ${active.name}`} title={active.name} aria-expanded={open} onClick={toggle} className="mx-1 rounded-[28%] transition hover:brightness-125">
+        <button type="button" aria-label={t('Account: {0}', active.name)} title={active.name} aria-expanded={open} onClick={toggle} className="mx-1 rounded-[28%] transition hover:brightness-125">
           <Avatar account={active} />
         </button>
       )}
@@ -103,19 +118,19 @@ function AccountMenu() {
               type="button"
               aria-pressed={a.active}
               className={MENU_ITEM}
-              onClick={() => attempt('Account nicht gewechselt', () => api.selectAccount(a.uuid)).then(close)}
+              onClick={() => attempt(t('Account nicht gewechselt'), () => api.selectAccount(a.uuid)).then(close)}
             >
               <Avatar account={a} />
-              <span className="min-w-0 flex-1 truncate">{a.name}{a.loginError && <span className="block text-xs font-normal text-warn">Neu anmelden</span>}</span>
+              <span className="min-w-0 flex-1 truncate">{a.name}{a.loginError && <span className="block text-xs font-normal text-warn">{t('Neu anmelden')}</span>}</span>
               {a.active && <Check size={16} className="text-accent-bright" aria-hidden="true" />}
             </button>
           ))}
           <hr className="my-2 border-white/8" />
           <button type="button" className={`${MENU_ITEM} text-muted hover:text-ink`} onClick={() => { close(); openDialog({ type: 'login' }) }}>
-            <span className="grid size-8 place-items-center"><Plus size={18} /></span> Weiteren Account hinzufügen
+            <span className="grid size-8 place-items-center"><Plus size={18} /></span>{t('Weiteren Account hinzufügen')}
           </button>
-          <button type="button" className={`${MENU_ITEM} text-danger`} onClick={() => attempt('Abmelden fehlgeschlagen', () => api.removeAccount(active.uuid))}>
-            <span className="grid size-8 place-items-center"><LogOut size={17} /></span> Abmelden
+          <button type="button" className={`${MENU_ITEM} text-danger`} onClick={() => attempt(t('Abmelden fehlgeschlagen'), () => api.removeAccount(active.uuid))}>
+            <span className="grid size-8 place-items-center"><LogOut size={17} /></span>{t('Abmelden')}
           </button>
         </>
       )}
@@ -126,28 +141,30 @@ function AccountMenu() {
 export function TopBar() {
   const view = useStore((s) => s.view)
   return (
-    <header className="drag relative z-30 grid h-16 shrink-0 grid-cols-[1fr_auto_1fr] items-center px-4">
+    <header className="drag glass relative z-30 mx-4 mt-3 mb-1 grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center rounded-full pr-2 pl-4">
       <div className="flex items-center gap-2.5 pl-1">
         <Logo />
         <span className="text-[15px] font-extrabold tracking-tight">{APP_NAME}</span>
       </div>
-      <nav className="no-drag glass flex rounded-full p-1">
-        {TABS.map((t) => (
+      <nav className="no-drag relative flex">
+        <Pill value={view} />
+        {TABS.map((tab) => (
           <button
-            key={t.view}
+            key={tab.view}
             type="button"
-            aria-current={view === t.view ? 'page' : undefined}
-            onClick={() => setView(t.view)}
-            className={`rounded-full px-5 py-1.5 text-sm font-semibold transition ${view === t.view ? 'bg-white/16 text-ink' : 'text-muted hover:text-ink'}`}
+            aria-current={view === tab.view ? 'page' : undefined}
+            onClick={() => setView(tab.view)}
+            className={`relative rounded-full px-4.5 py-2 text-sm font-semibold transition-colors ${view === tab.view ? 'text-ink' : 'text-muted hover:text-ink'}`}
           >
-            {t.label}
+            {t(tab.label)}
           </button>
         ))}
       </nav>
       <div className="flex items-center justify-end gap-1">
         <div className="no-drag flex items-center gap-1">
+          <SocialsButton />
           <Notifications />
-          <IconButton label="Einstellungen" aria-current={view === 'settings' ? 'page' : undefined} className={view === 'settings' ? 'bg-white/12 text-ink' : ''} onClick={() => setView('settings')}>
+          <IconButton label={t('Einstellungen')} aria-current={view === 'settings' ? 'page' : undefined} className={view === 'settings' ? 'bg-white/12 text-ink' : ''} onClick={() => setView('settings')}>
             <Gear size={18} />
           </IconButton>
           <AccountMenu />

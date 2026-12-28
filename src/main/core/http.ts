@@ -4,6 +4,7 @@ import { chmod, mkdir, open, rename, rm, stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { APP_VERSION } from './version.ts'
+import { t } from '../../shared/i18n.ts'
 
 const HEADERS = { 'User-Agent': `navira-launcher/${APP_VERSION}` }
 const RETRIES = 4
@@ -13,6 +14,7 @@ export interface DownloadTask {
   url: string
   path: string
   sha1?: string
+  sha256?: string
   size?: number
   executable?: boolean
   /** Vorhandene Dateien nur anhand der Größe prüfen (schnell bei tausenden Assets). */
@@ -27,7 +29,7 @@ export interface DownloadProgress {
 export class HttpError extends Error {
   status: number
   constructor(status: number, url: string) {
-    super(`Server antwortete mit ${status} (${new URL(url).host})`)
+    super(t('Server antwortete mit {0} ({1})', status, new URL(url).host))
     this.status = status
   }
 }
@@ -44,7 +46,7 @@ export async function fetchText(url: string, signal?: AbortSignal): Promise<stri
       const permanent = e instanceof HttpError && e.status < 500 && e.status !== 429
       if (permanent) throw e
       if (attempt >= RETRIES) {
-        throw e instanceof HttpError ? e : new Error(`Keine Verbindung zu ${new URL(url).host}`, { cause: e })
+        throw e instanceof HttpError ? e : new Error(t('Keine Verbindung zu {0}', new URL(url).host), { cause: e })
       }
       await delay(400 * 2 ** attempt)
     }
@@ -58,17 +60,20 @@ export const delay = (ms: number): Promise<void> => new Promise((r) => setTimeou
 
 export const sha1Of = (data: string | Uint8Array): string => createHash('sha1').update(data).digest('hex')
 
-export async function sha1File(path: string): Promise<string> {
-  const hash = createHash('sha1')
+export const hashFile = async (path: string, algorithm: string): Promise<string> => {
+  const hash = createHash(algorithm)
   await pipeline(createReadStream(path), hash)
   return hash.digest('hex')
 }
+
+export const sha1File = (path: string): Promise<string> => hashFile(path, 'sha1')
 
 export async function isIntact(task: DownloadTask): Promise<boolean> {
   const info = await stat(task.path).catch(() => null)
   if (!info?.isFile()) return false
   if (task.size !== undefined && info.size !== task.size) return false
   if (task.quickCheck && task.size !== undefined) return true
+  if (task.sha256) return (await hashFile(task.path, 'sha256')) === task.sha256
   return task.sha1 ? (await sha1File(task.path)) === task.sha1 : true
 }
 
@@ -83,7 +88,7 @@ async function downloadOnce(task: DownloadTask, signal: AbortSignal | undefined,
     })
     if (!res.ok || !res.body) throw new HttpError(res.status, task.url)
     await mkdir(dirname(task.path), { recursive: true })
-    const hash = createHash('sha1')
+    const hash = createHash(task.sha256 ? 'sha256' : 'sha1')
     const file = await open(temp, 'w')
     try {
       for await (const chunk of res.body) {
@@ -96,7 +101,8 @@ async function downloadOnce(task: DownloadTask, signal: AbortSignal | undefined,
     } finally {
       await file.close()
     }
-    if (task.sha1 && hash.digest('hex') !== task.sha1) throw new Error(`Prüfsumme stimmt nicht: ${task.url}`)
+    const expected = task.sha256 ?? task.sha1
+    if (expected && hash.digest('hex') !== expected) throw new Error(t('Prüfsumme stimmt nicht: {0}', task.url))
     if (task.executable && process.platform !== 'win32') await chmod(temp, 0o755)
     await rename(temp, task.path)
   } finally {
@@ -118,7 +124,7 @@ async function downloadWithRetry(task: DownloadTask, signal: AbortSignal | undef
       signal?.throwIfAborted()
       if (attempt >= RETRIES || (e instanceof HttpError && e.status === 404)) {
         const reason = e instanceof Error ? e.message : String(e)
-        throw new Error(`Download fehlgeschlagen: ${task.url} (${reason})`, { cause: e })
+        throw new Error(t('Download fehlgeschlagen: {0} ({1})', task.url, reason), { cause: e })
       }
       await delay(400 * 2 ** attempt)
     }

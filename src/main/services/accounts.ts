@@ -5,6 +5,7 @@ import type { Account, LoginPhase } from '../../shared/types.ts'
 import { paths } from '../core/paths.ts'
 import { addSecret, launcherLog } from '../core/log.ts'
 import { loginInteractive, ReauthRequired, refreshAccount, type StoredAccount } from './auth.ts'
+import { t } from '../../shared/i18n.ts'
 
 const REFRESH_BEFORE_MS = 10 * 60_000
 
@@ -29,7 +30,7 @@ function load(): Vault {
     vault = JSON.parse(safeStorage.decryptString(readFileSync(file()))) as Vault
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
-      launcherLog('WARN', 'Gespeicherte Anmeldung ist nicht lesbar. Bitte melde dich neu an.')
+      launcherLog('WARN', t('Gespeicherte Anmeldung ist nicht lesbar. Bitte melde dich neu an.'))
     }
     vault = { active: null, accounts: [] }
   }
@@ -49,7 +50,7 @@ function save(next: Vault): void {
     writeFileSync(`${file()}.tmp`, safeStorage.encryptString(JSON.stringify(next)))
     renameSync(`${file()}.tmp`, file())
   } else {
-    launcherLog('WARN', 'Kein sicherer Schlüsselspeicher vorhanden: Die Anmeldung gilt nur bis zum Beenden.')
+    launcherLog('WARN', t('Kein sicherer Schlüsselspeicher vorhanden: Die Anmeldung gilt nur bis zum Beenden.'))
   }
   onChange(listAccounts())
 }
@@ -61,14 +62,14 @@ export function listAccounts(): Account[] {
 
 export async function login(clientId: string, onPhase: (p: LoginPhase) => void): Promise<Account> {
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(clientId)) {
-    throw new Error('Es fehlt eine gültige Microsoft-Client-ID. Trage sie unter „Client-ID einrichten“ ein.')
+    throw new Error(t('Es fehlt eine gültige Microsoft-Client-ID. Trage sie unter „Client-ID einrichten“ ein.'))
   }
   loginAbort?.abort()
   const abort = (loginAbort = new AbortController())
   onPhase('browser')
   const account = await loginInteractive(clientId, (url) => shell.openExternal(url), abort.signal, () => onPhase('finishing'))
   save({ active: account.uuid, accounts: [...load().accounts.filter((a) => a.uuid !== account.uuid), account] })
-  launcherLog('INFO', `Angemeldet als ${account.name}`)
+  launcherLog('INFO', t('Angemeldet als {0}', account.name))
   return listAccounts().find((a) => a.uuid === account.uuid)!
 }
 
@@ -116,7 +117,7 @@ const isFresh = (a: StoredAccount): boolean => a.expiresAt - Date.now() > REFRES
 export async function activeSession(): Promise<StoredAccount> {
   const { active, accounts } = load()
   const account = accounts.find((a) => a.uuid === active)
-  if (!account) throw new Error('Bitte melde dich zuerst mit deinem Microsoft-Konto an.')
+  if (!account) throw new Error(t('Bitte melde dich zuerst mit deinem Microsoft-Konto an.'))
   if (account.loginError) throw new Error(account.loginError)
   return isFresh(account) ? account : refresh(account)
 }
@@ -128,7 +129,7 @@ export async function refreshExpiring(): Promise<void> {
       await refresh(account)
     } catch (e) {
       const level = e instanceof ReauthRequired ? 'WARN' : 'INFO'
-      launcherLog(level, `Token für ${account.name} nicht erneuert: ${(e as Error).message}`)
+      launcherLog(level, t('Token für {0} nicht erneuert: {1}', account.name, (e as Error).message))
     }
   }
 }

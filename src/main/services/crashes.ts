@@ -2,6 +2,7 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { CrashReport, Profile } from '../../shared/types.ts'
 import { gameDirOf, listProfiles } from './profiles.ts'
+import { t } from '../../shared/i18n.ts'
 
 async function crashesOf(profile: Profile): Promise<CrashReport[]> {
   const dir = gameDirOf(profile)
@@ -21,7 +22,7 @@ async function crashesOf(profile: Profile): Promise<CrashReport[]> {
         time: info.mtimeMs,
         title:
           /^Description: (.+)$/m.exec(text)?.[1]?.trim() ??
-          (path.endsWith('.log') ? 'Java ist abgestürzt (JVM-Fehlerbericht)' : 'Absturzbericht')
+          (path.endsWith('.log') ? t('Java ist abgestürzt (JVM-Fehlerbericht)') : t('Absturzbericht'))
       }
     })
   )
@@ -32,6 +33,6 @@ export const listCrashes = async (): Promise<CrashReport[]> =>
 
 export async function readCrash(path: string): Promise<string> {
   // Nur Dateien ausliefern, die auch in der Liste stehen, sonst könnte das UI beliebige Dateien lesen.
-  if (!(await listCrashes()).some((c) => c.path === path)) throw new Error('Diesen Bericht gibt es nicht mehr.')
+  if (!(await listCrashes()).some((c) => c.path === path)) throw new Error(t('Diesen Bericht gibt es nicht mehr.'))
   return readFile(path, 'utf8')
 }

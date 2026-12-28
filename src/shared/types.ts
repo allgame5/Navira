@@ -1,4 +1,11 @@
-export type Loader = 'vanilla' | 'fabric'
+import type { Language } from './i18n.ts'
+
+export const LOADERS = ['vanilla', 'fabric', 'forge', 'neoforge', 'quilt'] as const
+export type Loader = (typeof LOADERS)[number]
+
+export const LOADER_NAMES: Record<Loader, string> = {
+  vanilla: 'Vanilla', fabric: 'Fabric', forge: 'Forge', neoforge: 'NeoForge', quilt: 'Quilt'
+}
 
 export interface Profile {
   id: string
@@ -6,8 +13,8 @@ export interface Profile {
   subtitle: string
   mcVersion: string
   loader: Loader
-  /** null = immer die neueste stabile Fabric-Version */
-  fabricVersion: string | null
+  /** null = immer die neueste stabile Version des Loaders */
+  loaderVersion: string | null
   /** null = globaler Standardwert aus den Einstellungen */
   ramMb: number | null
   /** "preset:<name>" (mitgeliefert) oder "file:<datei>" (eigenes Bild) */
@@ -15,6 +22,12 @@ export interface Profile {
   /** null = eigener Ordner unter instances/<id> */
   gameDir: string | null
   jvmArgs: string
+  /** Erscheint auf der Startseite */
+  favorite: boolean
+  /** Von Navira veröffentlichte Instanz: Kennung aus instances/navira.json */
+  navira: { id: string; published: string } | null
+  /** Modpack von Modrinth, aus dem die Instanz entstanden ist */
+  pack: { projectId: string; title: string; version: string } | null
   createdAt: number
   lastPlayed: number | null
   playTimeSec: number
@@ -22,7 +35,7 @@ export interface Profile {
 
 export type ProfileInput = Pick<
   Profile,
-  'name' | 'subtitle' | 'mcVersion' | 'loader' | 'fabricVersion' | 'ramMb' | 'image' | 'gameDir' | 'jvmArgs'
+  'name' | 'subtitle' | 'mcVersion' | 'loader' | 'loaderVersion' | 'ramMb' | 'image' | 'gameDir' | 'jvmArgs'
 >
 
 export interface Settings {
@@ -35,6 +48,9 @@ export interface Settings {
   minimizeOnLaunch: boolean
   discordPresence: boolean
   showSnapshots: boolean
+  language: Language
+  /** NaviraSocials im Launcher verbinden */
+  socials: boolean
   activeProfileId: string | null
   lastSeenRelease: string | null
 }
@@ -68,10 +84,10 @@ export interface McVersion {
   type: 'release' | 'snapshot' | 'old_beta' | 'old_alpha'
   releaseTime: string
   installed: boolean
-  fabric: boolean
+  loaders: Loader[]
 }
 
-export interface FabricLoader {
+export interface LoaderVersion {
   version: string
   stable: boolean
 }
@@ -85,7 +101,7 @@ export interface JavaInstall {
 }
 
 export interface Progress {
-  /** Profil-ID oder "version:<id>" bei reiner Installation */
+  /** Profil-ID, "version:<id>" oder "pack:<projekt>" */
   key: string
   stage: string
   percent: number
@@ -133,13 +149,20 @@ export interface PlaySession {
 
 export interface Notice {
   id: string
-  kind: 'info' | 'success' | 'error'
+  /** message = Nachricht aus NaviraSocials */
+  kind: 'info' | 'success' | 'error' | 'message'
   title: string
   body: string
   time: number
+  friendId?: string
 }
 
-export interface ModHit {
+export const CONTENT_TYPES = ['mod', 'modpack', 'resourcepack', 'shader', 'datapack'] as const
+export type ContentType = (typeof CONTENT_TYPES)[number]
+/** Inhalte, die in eine vorhandene Instanz kommen; ein Modpack wird dagegen eine eigene. */
+export type InstanceContent = Exclude<ContentType, 'modpack'>
+
+export interface ContentHit {
   id: string
   title: string
   description: string
@@ -148,12 +171,51 @@ export interface ModHit {
   iconUrl: string | null
 }
 
-export interface InstalledMod {
+export interface InstalledContent {
   file: string
   title: string
   projectId: string | null
   enabled: boolean
   size: number
+}
+
+/** setup = auf diesem PC gibt es noch keinen Schlüssel für NaviraSocials */
+export type SocialsStatus = 'off' | 'setup' | 'connecting' | 'ready' | 'failed' | 'outdated'
+
+export interface SocialsFriend {
+  id: string
+  name: string
+  online: boolean
+  activity: string
+  server: string
+  lastSeen: number
+  unread: number
+  typing: boolean
+  /** Der Schlüssel hat sich geändert und muss bestätigt werden. */
+  keyChanged: boolean
+}
+
+export interface SocialsMessage {
+  id: number
+  text: string
+  image: { id: string; key: string } | null
+  at: number
+  mine: boolean
+}
+
+export interface SocialsChat {
+  messages: SocialsMessage[]
+  loaded: boolean
+  more: boolean
+}
+
+export interface SocialsState {
+  status: SocialsStatus
+  message: string | null
+  friends: SocialsFriend[]
+  incoming: { id: string; name: string }[]
+  outgoing: { id: string; name: string }[]
+  chats: Record<string, SocialsChat>
 }
 
 export interface SystemInfo {
@@ -172,13 +234,14 @@ export interface Api {
   listProfiles(): Promise<Profile[]>
   createProfile(input: ProfileInput): Promise<Profile>
   updateProfile(id: string, input: ProfileInput): Promise<Profile>
+  setFavorite(id: string, favorite: boolean): Promise<void>
   deleteProfile(id: string, trashFiles: boolean): Promise<void>
   openProfileFolder(id: string): Promise<void>
   pickImage(): Promise<string | null>
   pickFolder(): Promise<string | null>
 
   listVersions(refresh?: boolean): Promise<McVersion[]>
-  listFabricLoaders(mcVersion: string): Promise<FabricLoader[]>
+  listLoaderVersions(loader: Loader, mcVersion: string): Promise<LoaderVersion[]>
   installVersion(mcVersion: string): Promise<void>
 
   launch(profileId: string): Promise<void>
@@ -203,11 +266,30 @@ export interface Api {
   readCrash(path: string): Promise<string>
   listSessions(): Promise<PlaySession[]>
 
-  searchMods(query: string, profileId: string, offset: number): Promise<{ hits: ModHit[]; total: number }>
-  installMod(projectId: string, profileId: string): Promise<string[]>
-  listMods(profileId: string): Promise<InstalledMod[]>
-  toggleMod(profileId: string, file: string): Promise<void>
-  removeMod(profileId: string, file: string): Promise<void>
+  /** profileId = null durchsucht alles, sonst nur Passendes für die Instanz */
+  searchContent(type: ContentType, query: string, profileId: string | null, offset: number): Promise<{ hits: ContentHit[]; total: number }>
+  /** world ist nur bei Datapacks nötig */
+  installContent(type: InstanceContent, projectId: string, profileId: string, world?: string): Promise<string[]>
+  installModpack(projectId: string): Promise<Profile>
+  listContent(type: InstanceContent, profileId: string, world?: string): Promise<InstalledContent[]>
+  toggleContent(type: InstanceContent, profileId: string, file: string, world?: string): Promise<void>
+  removeContent(type: InstanceContent, profileId: string, file: string, world?: string): Promise<void>
+  listWorlds(profileId: string): Promise<string[]>
+
+  getSocials(): Promise<SocialsState>
+  socialsEnable(): Promise<void>
+  socialsReconnect(): Promise<void>
+  socialsHistory(friendId: string): Promise<void>
+  socialsRead(friendId: string): Promise<void>
+  socialsTyping(friendId: string): Promise<void>
+  socialsSend(friendId: string, text: string, image?: Uint8Array): Promise<void>
+  socialsImage(id: string, key: string): Promise<string>
+  socialsSkin(playerId: string): Promise<string | null>
+  socialsTrust(friendId: string): Promise<void>
+  socialsCode(friendId: string): Promise<string>
+  socialsAdd(name: string): Promise<void>
+  socialsAccept(id: string): Promise<void>
+  socialsRemove(id: string): Promise<void>
 
   getUpdateState(): Promise<UpdateState>
   checkForUpdate(): Promise<UpdateState>
@@ -224,13 +306,15 @@ export interface Api {
 
 export const API_METHODS = [
   'getSystemInfo', 'getSettings', 'updateSettings',
-  'listProfiles', 'createProfile', 'updateProfile', 'deleteProfile', 'openProfileFolder', 'pickImage', 'pickFolder',
-  'listVersions', 'listFabricLoaders', 'installVersion',
+  'listProfiles', 'createProfile', 'updateProfile', 'setFavorite', 'deleteProfile', 'openProfileFolder', 'pickImage', 'pickFolder',
+  'listVersions', 'listLoaderVersions', 'installVersion',
   'launch', 'repair', 'cancelJob', 'stopGame', 'getGameStates',
   'listAccounts', 'login', 'cancelLogin', 'selectAccount', 'removeAccount',
   'listJava', 'pickJava',
   'getLogs', 'clearLogs', 'exportLogs', 'listCrashes', 'readCrash', 'listSessions',
-  'searchMods', 'installMod', 'listMods', 'toggleMod', 'removeMod',
+  'searchContent', 'installContent', 'installModpack', 'listContent', 'toggleContent', 'removeContent', 'listWorlds',
+  'getSocials', 'socialsEnable', 'socialsReconnect', 'socialsHistory', 'socialsRead', 'socialsTyping', 'socialsSend',
+  'socialsImage', 'socialsSkin', 'socialsTrust', 'socialsCode', 'socialsAdd', 'socialsAccept', 'socialsRemove',
   'getUpdateState', 'checkForUpdate', 'installUpdate', 'cancelUpdate',
   'rendererReady', 'openExternal', 'windowMinimize', 'windowToggleMaximize', 'windowClose'
 ] as const satisfies readonly (keyof Api)[]
@@ -249,10 +333,11 @@ export interface Events {
   update: UpdateState
   boot: BootStatus
   loginPhase: LoginPhase
+  socials: SocialsState
 }
 
 export const EVENT_NAMES = [
-  'progress', 'gameState', 'logs', 'notice', 'accounts', 'profiles', 'maximized', 'update', 'boot', 'loginPhase'
+  'progress', 'gameState', 'logs', 'notice', 'accounts', 'profiles', 'maximized', 'update', 'boot', 'loginPhase', 'socials'
 ] as const satisfies readonly (keyof Events)[]
 
 export interface Bridge {

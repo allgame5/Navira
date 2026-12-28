@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import { MS_AUTHORITY, MS_REDIRECT_URI } from './auth-config.ts'
+import { MS_AUTHORITY, MS_REDIRECT_URI } from './auth-config.ts'import { getLanguage, t } from '../../shared/i18n.ts'
 
 const SCOPE = 'XboxLive.signin offline_access'
 const LOGIN_TIMEOUT_MS = 5 * 60_000
@@ -30,7 +30,7 @@ async function request(url: string, init: RequestInit): Promise<{ status: number
   try {
     res = await fetch(url, { ...init, signal: AbortSignal.timeout(30_000) })
   } catch (e) {
-    throw new Error(`Keine Verbindung zu ${new URL(url).host}. Prüfe deine Internetverbindung.`, { cause: e })
+    throw new Error(t('Keine Verbindung zu {0}. Prüfe deine Internetverbindung.', new URL(url).host), { cause: e })
   }
   return { status: res.status, body: await res.json().catch(() => ({})) }
 }
@@ -49,19 +49,20 @@ async function msToken(params: Record<string, string>): Promise<MsTokens> {
     body: new URLSearchParams(params)
   })
   if (status === 200) return body as MsTokens
-  if (body.error === 'invalid_grant') throw new ReauthRequired('Die Microsoft-Anmeldung ist abgelaufen. Bitte melde dich neu an.')
-  const text = `Microsoft-Anmeldung fehlgeschlagen: ${String(body.error_description ?? body.error ?? status).split(/\r?\n/)[0]}`
+  if (body.error === 'invalid_grant') throw new ReauthRequired(t('Die Microsoft-Anmeldung ist abgelaufen. Bitte melde dich neu an.'))
+  const text = t('Microsoft-Anmeldung fehlgeschlagen: {0}', String(body.error_description ?? body.error ?? status).split(/\r?\n/)[0])
   throw status >= 400 && status < 500 && status !== 429 ? new ReauthRequired(text) : new Error(text)
 }
 
-const XSTS_ERRORS: Record<string, string> = {
-  2148916227: 'Dieser Account ist bei Xbox gesperrt.',
-  2148916233: 'Zu diesem Microsoft-Konto gehört noch kein Xbox-Profil. Lege es einmal auf xbox.com an.',
-  2148916235: 'Xbox Live ist in deinem Land nicht verfügbar.',
-  2148916236: 'Für dieses Konto ist eine Altersbestätigung auf xbox.com nötig.',
-  2148916237: 'Für dieses Konto ist eine Altersbestätigung auf xbox.com nötig.',
-  2148916238: 'Das ist ein Kinderkonto. Ein Erwachsener muss es zuerst einer Familie hinzufügen.'
-}
+/** Als Funktion, weil die Sprache beim Laden der Datei noch nicht feststeht. */
+const xstsErrors = (): Record<string, string> => ({
+  2148916227: t('Dieser Account ist bei Xbox gesperrt.'),
+  2148916233: t('Zu diesem Microsoft-Konto gehört noch kein Xbox-Profil. Lege es einmal auf xbox.com an.'),
+  2148916235: t('Xbox Live ist in deinem Land nicht verfügbar.'),
+  2148916236: t('Für dieses Konto ist eine Altersbestätigung auf xbox.com nötig.'),
+  2148916237: t('Für dieses Konto ist eine Altersbestätigung auf xbox.com nötig.'),
+  2148916238: t('Das ist ein Kinderkonto. Ein Erwachsener muss es zuerst einer Familie hinzufügen.')
+})
 
 /** Microsoft-Token → Xbox Live → XSTS → Minecraft → Profil (nur mit gekauftem Spiel vorhanden) */
 async function minecraftAccount(ms: MsTokens, clientId: string): Promise<StoredAccount> {
@@ -70,7 +71,7 @@ async function minecraftAccount(ms: MsTokens, clientId: string): Promise<StoredA
     RelyingParty: 'http://auth.xboxlive.com',
     TokenType: 'JWT'
   })
-  if (xbl.status !== 200) throw new Error(`Xbox-Live-Anmeldung fehlgeschlagen (${xbl.status}).`)
+  if (xbl.status !== 200) throw new Error(t('Xbox-Live-Anmeldung fehlgeschlagen ({0}).', xbl.status))
 
   const xsts = await post('https://xsts.auth.xboxlive.com/xsts/authorize', {
     Properties: { SandboxId: 'RETAIL', UserTokens: [xbl.body.Token] },
@@ -78,29 +79,26 @@ async function minecraftAccount(ms: MsTokens, clientId: string): Promise<StoredA
     TokenType: 'JWT'
   })
   if (xsts.status !== 200) {
-    const known = XSTS_ERRORS[String(xsts.body.XErr)]
-    throw known ? new ReauthRequired(known) : new Error(`Xbox-Freigabe fehlgeschlagen (${xsts.body.XErr ?? xsts.status}).`)
+    const known = xstsErrors()[String(xsts.body.XErr)]
+    throw known ? new ReauthRequired(known) : new Error(t('Xbox-Freigabe fehlgeschlagen ({0}).', xsts.body.XErr ?? xsts.status))
   }
 
   const mc = await post('https://api.minecraftservices.com/authentication/login_with_xbox', {
     identityToken: `XBL3.0 x=${xsts.body.DisplayClaims.xui[0].uhs};${xsts.body.Token}`
   })
   if (mc.status === 403) {
-    throw new Error('Die Client-ID ist für die Minecraft-API noch nicht freigeschaltet. Beantrage die Freigabe unter aka.ms/mce-reviewappid.')
+    throw new Error(t('Die Client-ID ist für die Minecraft-API noch nicht freigeschaltet. Beantrage die Freigabe unter aka.ms/mce-reviewappid.'))
   }
-  if (mc.status !== 200) throw new Error(`Minecraft-Anmeldung fehlgeschlagen (${mc.status}).`)
+  if (mc.status !== 200) throw new Error(t('Minecraft-Anmeldung fehlgeschlagen ({0}).', mc.status))
 
   const accessToken = mc.body.access_token as string
   const profile = await request('https://api.minecraftservices.com/minecraft/profile', {
     headers: { Authorization: `Bearer ${accessToken}` }
   })
   if (profile.status === 404) {
-    throw new ReauthRequired(
-      'Dieses Konto besitzt Minecraft: Java Edition nicht oder hat noch keinen Spielernamen. ' +
-        'Wähle ein anderes Konto oder richte es auf minecraft.net ein.'
-    )
+    throw new ReauthRequired(t('Dieses Konto besitzt Minecraft: Java Edition nicht oder hat noch keinen Spielernamen. Wähle ein anderes Konto oder richte es auf minecraft.net ein.'))
   }
-  if (profile.status !== 200) throw new Error(`Minecraft-Profil konnte nicht geladen werden (${profile.status}).`)
+  if (profile.status !== 200) throw new Error(t('Minecraft-Profil konnte nicht geladen werden ({0}).', profile.status))
 
   const skin = profile.body.skins?.find((s: any) => s.state === 'ACTIVE')?.url as string | undefined
   return {
@@ -123,7 +121,7 @@ function xuidFrom(jwt: string): string {
   }
 }
 
-const page = (title: string, text: string): string => `<!doctype html><html lang="de"><meta charset="utf-8"><title>${title}</title>
+const page = (title: string, text: string): string => `<!doctype html><html lang="${getLanguage()}"><meta charset="utf-8"><title>${title}</title>
 <body style="margin:0;height:100vh;display:grid;place-content:center;text-align:center;background:#0b0e14;color:#e8ecf4;font:16px system-ui">
 <h1 style="font-size:24px;margin:0 0 8px">${title}</h1><p style="margin:0;color:#98a2b8">${text}</p></body></html>`
 
@@ -145,7 +143,7 @@ async function openCallbackServers(): Promise<Server[]> {
       if (host === '::1' && (code === 'EADDRNOTAVAIL' || code === 'EAFNOSUPPORT')) continue
       servers.forEach((s) => s.close())
       if (code !== 'EADDRINUSE' && code !== 'EACCES') throw e
-      throw new Error(`Port ${port} ist belegt, wird aber für die Anmeldung gebraucht. Schließe das andere Programm und versuche es erneut.`, { cause: e })
+      throw new Error(t('Port {0} ist belegt, wird aber für die Anmeldung gebraucht. Schließe das andere Programm und versuche es erneut.', port), { cause: e })
     }
   }
   return servers
@@ -166,7 +164,7 @@ export async function loginInteractive(
     const code = await new Promise<string>((resolve, reject) => {
       const stop = AbortSignal.any([signal, AbortSignal.timeout(LOGIN_TIMEOUT_MS)])
       stop.addEventListener('abort', () =>
-        reject(new Error(signal.aborted ? 'Anmeldung abgebrochen.' : 'Zeitüberschreitung bei der Anmeldung.'))
+        reject(new Error(signal.aborted ? t('Anmeldung abgebrochen.') : t('Zeitüberschreitung bei der Anmeldung.')))
       )
       const onRequest = (req: IncomingMessage, res: ServerResponse): void => {
         const url = new URL(req.url ?? '/', MS_REDIRECT_URI)
@@ -179,11 +177,11 @@ export async function loginInteractive(
         }
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', Connection: 'close' })
         if (answer) {
-          res.end(page('Anmeldung erfolgreich', 'Du kannst dieses Fenster schließen und zum Launcher zurückkehren.'))
+          res.end(page(t('Anmeldung erfolgreich'), t('Du kannst dieses Fenster schließen und zum Launcher zurückkehren.')))
           resolve(answer)
         } else {
-          res.end(page('Anmeldung abgebrochen', 'Du kannst dieses Fenster schließen.'))
-          reject(new Error(query.get('error') === 'access_denied' ? 'Anmeldung abgebrochen.' : (query.get('error_description') ?? 'Anmeldung fehlgeschlagen.')))
+          res.end(page(t('Anmeldung abgebrochen'), t('Du kannst dieses Fenster schließen.')))
+          reject(new Error(query.get('error') === 'access_denied' ? 'Anmeldung abgebrochen.' : (query.get('error_description') ?? t('Anmeldung fehlgeschlagen.'))))
         }
       }
       servers.forEach((s) => s.on('request', onRequest))
@@ -210,7 +208,7 @@ export async function loginInteractive(
     })
     const account = await minecraftAccount(ms, clientId)
     // Abbrechen gilt auch dann noch, wenn Microsoft schon geantwortet hat.
-    if (signal.aborted) throw new Error('Anmeldung abgebrochen.')
+    if (signal.aborted) throw new Error(t('Anmeldung abgebrochen.'))
     return account
   } finally {
     servers.forEach((s) => s.close())

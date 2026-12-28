@@ -4,7 +4,8 @@ import { Console } from '../components/Console.tsx'
 import { Crashes } from '../components/Crashes.tsx'
 import { Empty, Page, Segmented } from '../components/ui.tsx'
 import { formatDateTime, formatDuration } from '../format.ts'
-import { api, attempt, useStore } from '../store.ts'
+import { api, attempt, useStore } from '../store.ts'import { locale, t } from '../../../shared/i18n.ts'
+
 
 type Tab = 'overview' | 'console' | 'crashes'
 const DAYS = 14
@@ -13,8 +14,8 @@ export function Stats() {
   const [tab, setTab] = useState<Tab>('overview')
   return (
     <Page
-      title="Stats"
-      actions={<Segmented value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Übersicht' }, { value: 'console', label: 'Konsole' }, { value: 'crashes', label: 'Abstürze' }]} />}
+      title={t('Stats')}
+      actions={<Segmented value={tab} onChange={setTab} options={[{ value: 'overview', label: t('Übersicht') }, { value: 'console', label: t('Konsole') }, { value: 'crashes', label: t('Abstürze') }]} />}
     >
       {tab === 'overview' ? <Overview /> : tab === 'console' ? <Console /> : <Crashes />}
     </Page>
@@ -43,16 +44,16 @@ function PlayChart({ sessions }: { sessions: PlaySession[] }) {
   const max = niceMax(Math.max(...days.map((d) => d.minutes)))
   return (
     <figure className="glass rounded-3xl p-6">
-      <figcaption className="mb-5 font-bold">Spielzeit pro Tag, letzte {DAYS} Tage</figcaption>
+      <figcaption className="mb-5 font-bold">{t('Spielzeit pro Tag, letzte {0} Tage', DAYS)}</figcaption>
       <div className="flex gap-3">
         <div className="flex h-44 w-14 flex-col justify-between text-right text-xs text-muted tabular-nums">
-          {[1, 0.5, 0].map((f) => <span key={f} className="leading-none">{max * f >= 60 ? `${(max * f) / 60} Std.` : `${max * f} Min.`}</span>)}
+          {[1, 0.5, 0].map((f) => <span key={f} className="leading-none">{max * f >= 60 ? t('{0} Std.', (max * f) / 60) : t('{0} Min.', max * f)}</span>)}
         </div>
         <div className="relative h-44 flex-1">
           {[0, 50, 100].map((t) => <span key={t} className="absolute inset-x-0 h-px bg-white/10" style={{ top: `${t}%` }} />)}
           <div className="absolute inset-0 flex">
             {days.map((d, i) => {
-              const label = d.start.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })
+              const label = d.start.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })
               return (
                 <div
                   key={i}
@@ -88,18 +89,18 @@ function Overview() {
   const profiles = useStore((s) => s.profiles)
   const [sessions, setSessions] = useState<PlaySession[] | null>(null)
   useEffect(() => {
-    void attempt('Statistik nicht geladen', async () => setSessions(await api.listSessions()))
+    void attempt(t('Statistik nicht geladen'), async () => setSessions(await api.listSessions()))
   }, [profiles])
 
   if (!sessions) return null
   if (!sessions.length) {
-    return <div className="glass flex-1 rounded-3xl"><Empty>Nach deiner ersten Runde siehst du hier Spielzeit und letzte Sitzungen.</Empty></div>
+    return <div className="glass flex-1 rounded-3xl"><Empty>{t('Nach deiner ersten Runde siehst du hier Spielzeit und letzte Sitzungen.')}</Empty></div>
   }
   const total = sessions.reduce((sum, s) => sum + s.durationSec, 0)
   const facts = [
-    ['Gesamte Spielzeit', formatDuration(total)],
-    ['Starts', String(sessions.length)],
-    ['Längste Sitzung', formatDuration(Math.max(...sessions.map((s) => s.durationSec)))]
+    [t('Gesamte Spielzeit'), formatDuration(total)],
+    [t('Starts'), String(sessions.length)],
+    [t('Längste Sitzung'), formatDuration(Math.max(...sessions.map((s) => s.durationSec)))]
   ]
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
@@ -113,10 +114,10 @@ function Overview() {
       </dl>
       <PlayChart sessions={sessions} />
       <div className="glass rounded-3xl p-6">
-        <h2 className="mb-3 font-bold">Letzte Sitzungen</h2>
+        <h2 className="mb-3 font-bold">{t('Letzte Sitzungen')}</h2>
         <table className="w-full text-left text-sm">
           <thead className="text-muted">
-            <tr><th className="py-2 font-medium">Profil</th><th className="font-medium">Version</th><th className="font-medium">Gestartet</th><th className="font-medium">Dauer</th><th className="font-medium">Ende</th></tr>
+            <tr><th className="py-2 font-medium">{t('Instanz')}</th><th className="font-medium">{t('Version')}</th><th className="font-medium">{t('Gestartet')}</th><th className="font-medium">{t('Dauer')}</th><th className="font-medium">{t('Ende')}</th></tr>
           </thead>
           <tbody>
             {sessions.slice(-20).reverse().map((s) => (
@@ -125,7 +126,7 @@ function Overview() {
                 <td>{s.version}</td>
                 <td className="tabular-nums">{formatDateTime(s.start)}</td>
                 <td className="tabular-nums">{formatDuration(s.durationSec)}</td>
-                <td className={s.crashed ? 'text-danger' : 'text-muted'}>{s.crashed ? 'Abgestürzt' : 'Normal'}</td>
+                <td className={s.crashed ? 'text-danger' : 'text-muted'}>{s.crashed ? t('Abgestürzt') : t('Normal')}</td>
               </tr>
             ))}
           </tbody>

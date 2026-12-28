@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { BootStatus } from '../shared/types.ts'
 import { delay } from './core/http.ts'
+import { t } from '../shared/i18n.ts'
 
 const DEV_URL = process.env.ELECTRON_RENDERER_URL
 const FADE_MS = 260
@@ -41,7 +42,7 @@ export async function openSplash(): Promise<Splash> {
   return {
     status: (text, percent) => send({ text, percent, done: false }),
     close: async () => {
-      send({ text: 'Bereit', percent: 100, done: true })
+      send({ text: t('Bereit'), percent: 100, done: true })
       await delay(FADE_MS + 120)
       if (!win.isDestroyed()) win.destroy()
     }

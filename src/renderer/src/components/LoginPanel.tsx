@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { CircleAlert, LoaderCircle } from 'lucide-react'
 import { api, saveSettings, useStore } from '../store.ts'
-import { Button, Field } from './ui.tsx'
+import { Button, Field } from './ui.tsx'import { t } from '../../../shared/i18n.ts'
+
 
 const REGISTER_URL = 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade'
 
@@ -38,8 +39,8 @@ export function LoginPanel({ initialError = null, onDone }: { initialError?: str
       onDone?.()
     } catch (e) {
       const { message } = e as Error
-      if (!/abgebrochen/i.test(message)) setError(message)
-      if (/Client-ID/.test(message)) setSetup(true)
+      if (!/abgebrochen|cancelled/i.test(message)) setError(message)
+      if (/client[- ]ID/i.test(message)) setSetup(true)
     }
     setWaiting(false)
   }
@@ -56,9 +57,9 @@ export function LoginPanel({ initialError = null, onDone }: { initialError?: str
         <div className="animate-pop">
           <div role="status" className="flex h-13 items-center justify-center gap-3 rounded-2xl bg-white/8 text-sm font-semibold">
             <LoaderCircle size={18} className="animate-spin text-accent-bright" />
-            {phase === 'finishing' ? 'Minecraft-Profil wird geladen…' : 'Warte auf Anmeldung im Browser…'}
+            {phase === 'finishing' ? t('Minecraft-Profil wird geladen…') : t('Warte auf Anmeldung im Browser…')}
           </div>
-          <Button className="mt-3 w-full bg-transparent! text-muted hover:text-ink" onClick={() => api.cancelLogin()}>Abbrechen</Button>
+          <Button className="mt-3 w-full bg-transparent! text-muted hover:text-ink" onClick={() => api.cancelLogin()}>{t('Abbrechen')}</Button>
         </div>
       ) : (
         <button
@@ -67,22 +68,22 @@ export function LoginPanel({ initialError = null, onDone }: { initialError?: str
           onClick={login}
           className="flex h-13 w-full items-center justify-center gap-3 rounded-2xl bg-white text-[15px] font-bold text-[#1b2030] shadow-xl shadow-black/25 transition hover:bg-[#e6ecf8] active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50"
         >
-          <MicrosoftIcon /> Mit Microsoft anmelden
+          <MicrosoftIcon />{t('Mit Microsoft anmelden')}
         </button>
       )}
       {!builtIn && !waiting && (
         <div className="mt-4 text-left">
           <button type="button" aria-expanded={setup} onClick={() => setSetup(!setup)} className="mx-auto block rounded-lg px-2 py-1 text-xs font-semibold text-muted hover:text-ink">
-            Client-ID einrichten
+            {t('Client-ID einrichten')}
           </button>
           {setup && (
             <div className="animate-pop mt-3 rounded-2xl bg-black/25 p-4">
-              <Field label="Microsoft-Client-ID" hint="Einmalig nötig: eine kostenlose App-Registrierung bei Microsoft und die Freigabe für die Minecraft-API. Die Schritte stehen im README.">
+              <Field label={t('Microsoft-Client-ID')} hint={t('Einmalig nötig: eine kostenlose App-Registrierung bei Microsoft und die Freigabe für die Minecraft-API. Die Schritte stehen im README.')}>
                 <input className="field font-mono text-xs!" value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="00000000-0000-0000-0000-000000000000" spellCheck={false} />
               </Field>
               <div className="mt-3 grid grid-cols-2 gap-2">
-                <Button className="px-2! text-xs!" onClick={() => api.openExternal(REGISTER_URL)}>App registrieren</Button>
-                <Button className="px-2! text-xs!" onClick={() => api.openExternal('https://aka.ms/mce-reviewappid')}>Freigabe beantragen</Button>
+                <Button className="px-2! text-xs!" onClick={() => api.openExternal(REGISTER_URL)}>{t('App registrieren')}</Button>
+                <Button className="px-2! text-xs!" onClick={() => api.openExternal('https://aka.ms/mce-reviewappid')}>{t('Freigabe beantragen')}</Button>
               </div>
             </div>
           )}

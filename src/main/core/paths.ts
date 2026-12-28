@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n.ts'
 import { mkdirSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 
@@ -25,6 +26,6 @@ export const paths = {
 /** Verbindet Pfade und stellt sicher, dass das Ergebnis im Basisordner bleibt (Schutz vor "../"). */
 export function safeJoin(base: string, relative: string): string {
   const target = resolve(base, relative)
-  if (!target.startsWith(resolve(base) + sep)) throw new Error(`Ungültiger Pfad: ${relative}`)
+  if (!target.startsWith(resolve(base) + sep)) throw new Error(t('Ungültiger Pfad: {0}', relative))
   return target
 }

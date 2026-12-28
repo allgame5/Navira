@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n.ts'
 type Notes = string | { version: string; note: string | null }[] | null | undefined
 
 /** Macht aus Changelog-HTML (GitHub) oder Markdown schlichten Text für die Anzeige. */
@@ -25,11 +26,11 @@ const OFFLINE = /ERR_(INTERNET|NAME|CONNECTION|NETWORK|ADDRESS|TIMED|PROXY)|ENOT
 export function describeUpdateError(e: unknown): { noRelease: boolean; message: string } {
   const { code = '', message = String(e), statusCode } = (e ?? {}) as { code?: string; message?: string; statusCode?: number }
   if (NO_RELEASE.has(code) || statusCode === 404 || /^404\b|No published versions/.test(message)) {
-    return { noRelease: true, message: 'Es gibt noch kein veröffentlichtes Release.' }
+    return { noRelease: true, message: t('Es gibt noch kein veröffentlichtes Release.') }
   }
-  if (OFFLINE.test(`${code} ${message}`)) return { noRelease: false, message: 'Keine Verbindung zum Update-Server.' }
+  if (OFFLINE.test(`${code} ${message}`)) return { noRelease: false, message: t('Keine Verbindung zum Update-Server.') }
   if (/sha512|checksum/i.test(`${code} ${message}`)) {
-    return { noRelease: false, message: 'Die geladene Datei ist beschädigt. Bitte versuche es erneut.' }
+    return { noRelease: false, message: t('Die geladene Datei ist beschädigt. Bitte versuche es erneut.') }
   }
-  return { noRelease: false, message: `Update nicht möglich: ${message.split('\n')[0]!.slice(0, 160)}` }
+  return { noRelease: false, message: t('Update nicht möglich: {0}', message.split('\n')[0]!.slice(0, 160)) }
 }

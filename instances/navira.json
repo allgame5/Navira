@@ -1,0 +1,22 @@
+{
+  "instances": [
+    {
+      "id": "navira-26.4.1",
+      "published": "2026-12-28",
+      "name": "Navira 26.4.1",
+      "subtitle": {
+        "de": "Neueste Version mit NaviraSOCIALS und den Menüs von Navira.",
+        "en": "Latest version with NaviraSOCIALS and the Navira menus."
+      },
+      "mcVersion": "26.4.1",
+      "loader": "fabric",
+      "loaderVersion": null,
+      "image": "preset:campfire",
+      "mods": [
+        { "modrinth": "fabric-api" },
+        { "github": "allgame5/NaviraSOCIALS", "file": "NaviraSOCIALS.jar" },
+        { "github": "allgame5/NaviraMENUS", "file": "NaviraMenus.jar" }
+      ]
+    }
+  ]
+}

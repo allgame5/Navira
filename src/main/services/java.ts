@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 import type { JavaInstall } from '../../shared/types.ts'
 import { paths, safeJoin } from '../core/paths.ts'
 import { fetchJson, type DownloadTask } from '../core/http.ts'
+import { t } from '../../shared/i18n.ts'
 
 const RUNTIMES_URL =
   'https://launchermeta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json'
@@ -86,11 +87,10 @@ export async function resolveJava(
 ): Promise<JavaPlan> {
   if (manual) {
     const java = await inspectJava(manual)
-    if (!java) throw new Error(`Die gewählte Java-Datei lässt sich nicht verwenden: ${manual}`)
+    if (!java) throw new Error(t('Die gewählte Java-Datei lässt sich nicht verwenden: {0}', manual))
     if (java.major < need.majorVersion) {
       throw new Error(
-        `Diese Version braucht Java ${need.majorVersion}, eingestellt ist Java ${java.major}. ` +
-          'Stelle Java in den Einstellungen auf „Automatisch“.'
+        t('Diese Version braucht Java {0}, eingestellt ist Java {1}. Stelle Java in den Einstellungen auf „Automatisch“.', need.majorVersion, java.major)
       )
     }
     return { path: java.path, downloads: [] }
@@ -126,7 +126,7 @@ async function planRuntime(component: string, signal?: AbortSignal): Promise<Jav
   try {
     index = await fetchJson<RuntimeIndex>(RUNTIMES_URL, signal)
     const entry = (platforms[`${process.platform}-${process.arch}`] ?? []).map((p) => index[p]?.[component]?.[0]).find(Boolean)
-    if (!entry) throw new Error(`Mojang bietet ${component} für dieses System nicht an. Bitte Java in den Einstellungen wählen.`)
+    if (!entry) throw new Error(t('Mojang bietet {0} für dieses System nicht an. Bitte Java in den Einstellungen wählen.', component))
     manifest = await fetchJson<RuntimeManifest>(entry.manifest.url, signal)
   } catch (e) {
     signal?.throwIfAborted()

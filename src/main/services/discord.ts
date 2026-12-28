@@ -6,6 +6,7 @@ import { DISCORD_APP_ID, DISCORD_LARGE_IMAGE } from './discord-config.ts'
 import { currentPlay } from './game.ts'
 import { listProfiles } from './profiles.ts'
 import { getSettings } from './settings.ts'
+import { t } from '../../shared/i18n.ts'
 
 const RETRY_MS = 20_000
 /** Fasst schnelle Wechsel zusammen, denn Discord nimmt nur wenige Änderungen pro Minute an. */
@@ -53,7 +54,7 @@ async function connect(): Promise<void> {
   if (!next) return scheduleRetry()
   connection = next
   sent = ''
-  launcherLog('INFO', 'Mit Discord verbunden')
+  launcherLog('INFO', t('Mit Discord verbunden'))
   push()
 }
 

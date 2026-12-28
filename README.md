@@ -56,12 +56,36 @@ eingetragenem Repository gebaut wurden, finden Updates. Ohne Release oder ohne I
 
 Das Token gehört nicht ins Projekt und wird nicht in die App eingebaut.
 
+## Navira-Instanzen veröffentlichen
+
+Die Startseite zeigt die neueste Instanz aus `instances/navira.json` und dazu die Favoriten. Der Launcher liest die Datei
+beim Start direkt von GitHub (Branch `main`), ein neues Release ist dafür nicht nötig. Für eine neue Instanz einen Eintrag
+mit neuer `id` und aktuellem Datum in `published` ergänzen und hochladen. Bei jedem Spieler wird sie beim nächsten Start
+angelegt und beim ersten Spielen geladen.
+
+- `loader`: `vanilla`, `fabric`, `forge`, `neoforge` oder `quilt`. `loaderVersion: null` nimmt die neueste stabile Version.
+- `image`: `preset:` und ein Name aus `src/renderer/src/images.ts`
+- `mods`: `{ "modrinth": "projekt" }` oder `{ "github": "allgame5/REPO", "file": "Datei.jar" }`. Bei GitHub-Mods zählt immer
+  das neueste Release, der Launcher aktualisiert sie vor jedem Start. Andere GitHub-Konten sind nicht erlaubt.
+
+## Sprache
+
+Texte stehen auf Deutsch im Code als `t('…')`, die englische Fassung in `src/shared/en.ts`. `npm test` meldet fehlende
+Übersetzungen.
+
+## NaviraSocials
+
+Der Launcher spricht dasselbe Protokoll wie die Mod und benutzt denselben Schlüssel aus `~/.navirasocials`. Adresse und
+Fingerabdruck des Servers stehen in `src/main/services/socials.ts` und müssen zu `default_server` der Mod passen.
+Zum Testen gegen einen lokalen Server die Umgebungsvariable `NAVIRA_SOCIALS_SERVER` setzen.
+
 ## Aufbau
 
 ```
 src/
   shared/brand.ts          Name und Logo
   shared/types.ts          Typen und die vollständige IPC-Schnittstelle
+  shared/i18n.ts, en.ts    Sprachumschaltung und englische Texte
   main/
     index.ts               Startablauf mit Ladescreen, Lebenszyklus, Ereignisse
     windows.ts             Ladescreen und Hauptfenster
@@ -71,24 +95,30 @@ src/
       auth-config.ts       Client-ID, Authority, Redirect-URI
       auth.ts              Microsoft → Xbox → Minecraft (OAuth mit PKCE)
       accounts.ts          Verschlüsselte Ablage, automatische Token-Erneuerung
-      manifest.ts          Mojang-Manifest und Fabric-Metadaten
-      version.ts           Regeln, Zusammenführen mit Fabric, Startargumente
+      manifest.ts          Mojang-Manifest
+      loaders.ts, forge.ts Fabric, Quilt, Forge und NeoForge finden und einrichten
+      version.ts           Regeln, Zusammenführen mit dem Loader, Startargumente
       installer.ts         Client, Bibliotheken, Assets, Natives
       java.ts              Java finden oder Mojang-Laufzeit laden
       command.ts, game.ts  Startbefehl, Prozess, Spielzeit, Abstürze
       discord.ts           Discord-Status, App-ID und Bildname in discord-config.ts
       updater.ts           Auto-Updates über GitHub Releases
-      profiles.ts, settings.ts, crashes.ts, mods.ts
+      content.ts           Mods, Resource Packs, Shader und Datapacks von Modrinth
+      modpack.ts           Modpacks von Modrinth als eigene Instanz
+      navira.ts            Veröffentlichte Navira-Instanzen
+      socials.ts           NaviraSocials: Verbindung, Nachrichten, Freunde
+      profiles.ts, settings.ts, crashes.ts
   preload/index.ts         Gibt nur die freigegebenen Methoden weiter
   renderer/src/            React-Oberfläche: views/, components/, store.ts; splash.ts für den Ladescreen
 electron-builder.config.cjs  Installer und Update-Kanal
+instances/navira.json      Veröffentlichte Navira-Instanzen
 tests/                     Tests für Kernlogik, Login und Updates
 ```
 
 ## Daten
 
 Alles liegt in `%APPDATA%\Navira Launcher`: `config/` (Profile und Einstellungen als JSON, Accounts verschlüsselt),
-`minecraft/` (gemeinsame Spieldateien) und `instances/<id>/` (Welten, Mods und Einstellungen je Profil).
+`minecraft/` (gemeinsame Spieldateien) und `instances/<id>/` (Welten, Mods und Einstellungen je Instanz).
 Mit der Umgebungsvariable `NAVIRA_DATA_DIR` nutzt der Launcher einen anderen Ordner.
 Daten aus `%APPDATA%\Nivra Launcher` oder `%APPDATA%\Basalt Launcher` übernimmt der Launcher beim ersten Start automatisch.
 

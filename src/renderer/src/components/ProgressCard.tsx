@@ -2,7 +2,8 @@ import { X } from 'lucide-react'
 import type { Progress } from '../../../shared/types.ts'
 import { formatBytes } from '../format.ts'
 import { api } from '../store.ts'
-import { IconButton } from './ui.tsx'
+import { IconButton } from './ui.tsx'import { t } from '../../../shared/i18n.ts'
+
 
 export function ProgressCard({ progress, className = '' }: { progress: Progress; className?: string }) {
   const known = progress.totalBytes > 0
@@ -19,12 +20,12 @@ export function ProgressCard({ progress, className = '' }: { progress: Progress;
           </div>
           {known && (
             <p className="mt-1.5 text-xs text-muted tabular-nums">
-              {formatBytes(progress.doneBytes)} von {formatBytes(progress.totalBytes)}
+              {t('{0} von {1}', formatBytes(progress.doneBytes), formatBytes(progress.totalBytes))}
               {progress.bytesPerSec > 0 && ` · ${formatBytes(progress.bytesPerSec)}/s`}
             </p>
           )}
         </div>
-        <IconButton label="Abbrechen" onClick={() => api.cancelJob()}><X size={17} /></IconButton>
+        <IconButton label={t('Abbrechen')} onClick={() => api.cancelJob()}><X size={17} /></IconButton>
       </div>
     </div>
   )

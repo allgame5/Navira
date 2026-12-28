@@ -1,4 +1,6 @@
+import { delimiter } from 'node:path'
 import { APP_VERSION } from '../core/version.ts'
+import { paths } from '../core/paths.ts'
 import type { Installation } from './installer.ts'
 import { buildArguments, currentPlatform, splitArgs } from './version.ts'
 
@@ -41,6 +43,9 @@ export function buildCommand(inst: Installation, session: LaunchSession, opts: L
     launcher_name: 'navira-launcher',
     launcher_version: APP_VERSION,
     classpath: inst.classpath,
+    // Forge und NeoForge bauen daraus ihren Modulpfad.
+    library_directory: paths.libraries,
+    classpath_separator: delimiter,
     resolution_width: String(opts.width),
     resolution_height: String(opts.height)
   }

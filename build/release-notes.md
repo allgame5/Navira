@@ -1,2 +1,6 @@
-- Acht neue Hintergrundbilder für deine Profile
-- Bestehende Profile bekommen automatisch ein neues Bild, eigene Bilder bleiben erhalten
+- Neuer Look im Stil der Navira-Website
+- NaviraSocials im Launcher: nach rechts wischen, Nachrichten und Bilder lesen und senden
+- Forge, NeoForge und Quilt, zusätzlich zu Fabric und Vanilla
+- Modpacks, Resource Packs, Shader und Datapacks von Modrinth
+- Eigener Bereich für Instanzen, die Startseite zeigt die neueste Navira-Instanz und deine Favoriten
+- Launcher auf Englisch umstellbar

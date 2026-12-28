@@ -7,8 +7,11 @@ import { buildCommand } from './command.ts'
 import { listCrashes } from './crashes.ts'
 import { install, type InstallRequest, type Installation } from './installer.ts'
 import { windowlessJava } from './java.ts'
+import { installModpack } from './modpack.ts'
+import { updateNaviraMods } from './navira.ts'
 import { gameDirOf, getProfile, recordSession } from './profiles.ts'
 import { clampRam, getSettings } from './settings.ts'
+import { t } from '../../shared/i18n.ts'
 
 export interface GameEvents {
   progress(p: Progress | null): void
@@ -65,14 +68,14 @@ function progressReporter(key: string) {
 
 /** Es läuft immer nur ein Vorgang, damit sich zwei Downloads nicht dieselben Dateien überschreiben. */
 async function exclusive<T>(key: string, fn: (signal: AbortSignal) => Promise<T>, launching: PlayInfo | null = null): Promise<T> {
-  if (job) throw new Error('Es läuft bereits ein Download oder Start. Warte kurz oder brich ihn ab.')
+  if (job) throw new Error(t('Es läuft bereits ein Download oder Start. Warte kurz oder brich ihn ab.'))
   const abort = new AbortController()
   job = { key, abort, launching }
   events.state({ key, status: 'preparing' })
   try {
     return await fn(abort.signal)
   } catch (e) {
-    if (abort.signal.aborted) throw new Error('Abgebrochen.', { cause: e })
+    if (abort.signal.aborted) throw new Error(t('Abgebrochen.'), { cause: e })
     launcherLog('ERROR', (e as Error).message)
     throw e
   } finally {
@@ -86,7 +89,7 @@ async function exclusive<T>(key: string, fn: (signal: AbortSignal) => Promise<T>
 const requestFor = (p: Profile): InstallRequest => ({
   mcVersion: p.mcVersion,
   loader: p.loader,
-  fabricVersion: p.fabricVersion,
+  loaderVersion: p.loaderVersion,
   javaPath: getSettings().javaPath,
   gameDir: gameDirOf(p)
 })
@@ -94,8 +97,18 @@ const requestFor = (p: Profile): InstallRequest => ({
 export const installVersion = (mcVersion: string): Promise<void> => {
   const key = `version:${mcVersion}`
   return exclusive(key, async (signal) => {
-    await install({ mcVersion, loader: 'vanilla', fabricVersion: null, javaPath: getSettings().javaPath }, progressReporter(key), signal)
-    events.notice({ kind: 'success', title: `Minecraft ${mcVersion} ist installiert`, body: 'Du kannst die Version jetzt in einem Profil nutzen.' })
+    await install({ mcVersion, loader: 'vanilla', loaderVersion: null, javaPath: getSettings().javaPath }, progressReporter(key), signal)
+    events.notice({ kind: 'success', title: t('Minecraft {0} ist installiert', mcVersion), body: t('Du kannst die Version jetzt in einer Instanz nutzen.') })
+  })
+}
+
+export const installPack = (projectId: string): Promise<Profile> => {
+  const key = `pack:${projectId}`
+  return exclusive(key, async (signal) => {
+    const profile = await installModpack(projectId, progressReporter(key), signal)
+    events.profilesChanged()
+    events.notice({ kind: 'success', title: t('{0} ist installiert', profile.name), body: t('Du findest das Modpack unter Instanzen. Minecraft wird beim ersten Start geladen.') })
+    return profile
   })
 }
 
@@ -103,22 +116,26 @@ export const repair = (id: string): Promise<void> => {
   const profile = getProfile(id)
   return exclusive(id, async (signal) => {
     await install({ ...requestFor(profile), fullCheck: true }, progressReporter(id), signal)
-    events.notice({ kind: 'success', title: `${profile.name} ist geprüft`, body: 'Alle Dateien stimmen mit ihren Prüfsummen überein.' })
+    events.notice({ kind: 'success', title: t('{0} ist geprüft', profile.name), body: t('Alle Dateien stimmen mit ihren Prüfsummen überein.') })
   })
 }
 
 export const launch = (id: string): Promise<void> => {
   const profile = getProfile(id)
-  if (running.has(id)) return Promise.reject(new Error(`${profile.name} läuft bereits.`))
+  if (running.has(id)) return Promise.reject(new Error(t('{0} läuft bereits.', profile.name)))
   return exclusive(id, async (signal) => {
     const report = progressReporter(id)
-    report('Anmeldung wird geprüft')
+    report(t('Anmeldung wird geprüft'))
     await activeSession()
     const installation = await install(requestFor(profile), report, signal)
+    if (profile.navira) {
+      report(t('Navira-Mods werden geprüft'))
+      await updateNaviraMods(profile, signal)
+    }
     // Nach einem langen Download erneut holen, damit das Token beim Start sicher gültig ist.
     const session = await activeSession()
     signal.throwIfAborted()
-    report('Minecraft wird gestartet')
+    report(t('Minecraft wird gestartet'))
     await start(profile, installation, session)
   }, { profile, since: Date.now() })
 }
@@ -140,12 +157,12 @@ async function start(profile: Profile, installation: Installation, session: Awai
   })
   await new Promise<void>((resolve, reject) => {
     child.once('spawn', resolve)
-    child.once('error', (e) => reject(new Error(`Java konnte nicht gestartet werden: ${e.message}`)))
+    child.once('error', (e) => reject(new Error(t('Java konnte nicht gestartet werden: {0}', e.message))))
   })
 
   const startedAt = Date.now()
   running.set(profile.id, { profile, child, startedAt, stopped: false })
-  launcherLog('INFO', `${profile.name} gestartet (${installation.version.id}, PID ${child.pid})`)
+  launcherLog('INFO', t('{0} gestartet ({1}, PID {2})', profile.name, installation.version.id, child.pid))
 
   const streams = [
     [child.stdout!, createLogParser((e) => log({ ...e, profileId: profile.id }))],
@@ -157,7 +174,7 @@ async function start(profile: Profile, installation: Installation, session: Awai
   child.on('error', (e) => launcherLog('ERROR', e.message))
   child.once('close', (code) => {
     streams.forEach(([, parser]) => parser.end())
-    void finish(profile, startedAt, code).catch((e) => launcherLog('ERROR', `Spielende nicht erfasst: ${e.message}`))
+    void finish(profile, startedAt, code).catch((e) => launcherLog('ERROR', t('Spielende nicht erfasst: {0}', e.message)))
   })
 }
 
@@ -165,7 +182,7 @@ async function finish(profile: Profile, startedAt: number, code: number | null):
   const stopped = running.get(profile.id)?.stopped ?? false
   running.delete(profile.id)
   const crashed = code !== 0 && !stopped
-  launcherLog(crashed ? 'ERROR' : 'INFO', `${profile.name} beendet (Code ${code ?? 'unbekannt'})`)
+  launcherLog(crashed ? 'ERROR' : 'INFO', t('{0} beendet (Code {1})', profile.name, code ?? 'unbekannt'))
   recordSession({
     profileId: profile.id,
     profileName: profile.name,
@@ -180,8 +197,8 @@ async function finish(profile: Profile, startedAt: number, code: number | null):
     const report = (await listCrashes()).find((c) => c.profileId === profile.id && c.time >= startedAt)
     events.notice({
       kind: 'error',
-      title: `${profile.name} ist abgestürzt`,
-      body: report ? `${report.title}. Details unter Stats → Abstürze.` : `Beendet mit Code ${code}. Details unter Stats → Konsole.`
+      title: t('{0} ist abgestürzt', profile.name),
+      body: report ? t('{0}. Details unter Stats → Abstürze.', report.title) : t('Beendet mit Code {0}. Details unter Stats → Konsole.', code)
     })
   }
 }

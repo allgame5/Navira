@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { LoginDialog } from './components/LoginDialog.tsx'
 import { ProfileDialog } from './components/ProfileDialog.tsx'
 import { Toasts } from './components/Toasts.tsx'
+import { SocialsPanel } from './components/Socials.tsx'
 import { TopBar } from './components/TopBar.tsx'
 import { UpdateBanner } from './components/UpdateBanner.tsx'
 import { imageUrl } from './images.ts'
-import { useActiveProfile, useSignedIn, useStore } from './store.ts'
+import { homeProfiles, useActiveProfile, useSignedIn, useStore } from './store.ts'
 import { Browse } from './views/Browse.tsx'
+import { Instances } from './views/Instances.tsx'
 import { Home } from './views/Home.tsx'
 import { Login } from './views/Login.tsx'
 import { SettingsView } from './views/Settings.tsx'
@@ -33,7 +35,7 @@ function Backdrop({ src, dimmed }: { src: string; dimmed: boolean }) {
   )
 }
 
-const VIEWS = { home: Home, versions: Versions, browse: Browse, stats: Stats, settings: SettingsView }
+const VIEWS = { home: Home, instances: Instances, versions: Versions, browse: Browse, stats: Stats, settings: SettingsView }
 
 export function App() {
   const ready = useStore((s) => s.ready)
@@ -41,15 +43,21 @@ export function App() {
   const dialog = useStore((s) => s.dialog)
   const profile = useActiveProfile()
   const signedIn = useSignedIn()
+  const profiles = useStore((s) => s.profiles)
+  const language = useStore((s) => s.settings?.language)
+  // Auf der Startseite steht nur, was dort auch gezeigt wird.
+  const home = homeProfiles(profiles)
+  const shown = view === 'home' ? (home.find((p) => p.id === profile?.id) ?? home[0]) : profile
   const Current = VIEWS[view]
   return (
-    <div className="relative isolate flex h-full flex-col">
-      <Backdrop src={imageUrl(profile?.image)} dimmed={!signedIn || view !== 'home'} />
+    <div key={language} className="relative isolate flex h-full flex-col">
+      <Backdrop src={imageUrl(shown?.image)} dimmed={!signedIn || view !== 'home'} />
       {ready && (signedIn ? (
         <div key="app" className="animate-fade flex min-h-0 flex-1 flex-col">
           <TopBar />
           <UpdateBanner />
           <main key={view} className="animate-fade min-h-0 flex-1"><Current /></main>
+          <SocialsPanel />
         </div>
       ) : (
         <div key="login" className="animate-fade min-h-0 flex-1"><Login /></div>

@@ -1,9 +1,10 @@
 import { create } from 'zustand'
 import type {
-  Account, GameState, LogLine, LoginPhase, McVersion, Notice, Profile, Progress, Settings, SystemInfo, UpdateState
-} from '../../shared/types.ts'
+  Account, GameState, SocialsState, LogLine, LoginPhase, McVersion, Notice, Profile, Progress, Settings, SystemInfo, UpdateState
+} from '../../shared/types.ts'import { setLanguage, t } from '../../shared/i18n.ts'
 
-export type View = 'home' | 'versions' | 'browse' | 'stats' | 'settings'
+
+export type View = 'home' | 'instances' | 'versions' | 'browse' | 'stats' | 'settings'
 export type Dialog = { type: 'profile'; profile: Profile | null; mcVersion?: string } | { type: 'login' } | null
 
 const MAX_LOGS = 5000
@@ -29,6 +30,10 @@ interface State {
   unread: number
   toasts: Notice[]
   maximized: boolean
+  socials: SocialsState | null
+  socialsOpen: boolean
+  /** Freund, dessen Verlauf offen ist */
+  socialsFriend: string | null
 }
 
 export const useStore = create<State>(() => ({
@@ -50,7 +55,10 @@ export const useStore = create<State>(() => ({
   notices: [],
   unread: 0,
   toasts: [],
-  maximized: false
+  maximized: false,
+  socials: null,
+  socialsOpen: false,
+  socialsFriend: null
 }))
 
 const set = useStore.setState
@@ -62,7 +70,13 @@ export const openDialog = (dialog: Dialog): void => set({ dialog })
 
 export const dismissToast = (id: string): void => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }))
 
+export const showSocials = (friendId?: string): void => set((s) => ({ socialsOpen: true, socialsFriend: friendId ?? s.socialsFriend }))
+export const hideSocials = (): void => set({ socialsOpen: false })
+
 export function pushNotice(notice: Notice): void {
+  // Den offenen Verlauf sieht der Nutzer ohnehin.
+  const { socialsOpen, socialsFriend } = useStore.getState()
+  if (notice.friendId && socialsOpen && socialsFriend === notice.friendId) return
   set((s) => ({
     notices: [notice, ...s.notices].slice(0, 50),
     unread: s.unread + 1,
@@ -79,7 +93,7 @@ export async function attempt(title: string, action: () => Promise<unknown>): Pr
   } catch (e) {
     const body = (e as Error).message
     // Selbst abgebrochene Vorgänge sind kein Fehler.
-    if (!/abgebrochen/i.test(body)) pushNotice({ id: crypto.randomUUID(), kind: 'error', title, body, time: Date.now() })
+    if (!/abgebrochen|cancelled/i.test(body)) pushNotice({ id: crypto.randomUUID(), kind: 'error', title, body, time: Date.now() })
     return false
   }
 }
@@ -92,12 +106,31 @@ export async function loadVersions(refresh = false): Promise<void> {
   }
 }
 
+function applyLanguage(settings: Settings): void {
+  setLanguage(settings.language)
+  document.documentElement.lang = settings.language
+}
+
 export async function saveSettings(patch: Partial<Settings>): Promise<void> {
-  await attempt('Einstellung nicht gespeichert', async () => set({ settings: await api.updateSettings(patch) }))
+  await attempt(t('Einstellung nicht gespeichert'), async () => {
+    const settings = await api.updateSettings(patch)
+    applyLanguage(settings)
+    set({ settings })
+  })
 }
 
 export const useActiveProfile = (): Profile | undefined =>
   useStore((s) => s.profiles.find((p) => p.id === s.settings?.activeProfileId) ?? s.profiles[0])
+
+/** Die neueste von Navira veröffentlichte Instanz */
+export const latestNavira = (profiles: Profile[]): Profile | undefined =>
+  profiles.filter((p) => p.navira).sort((a, b) => b.navira!.published.localeCompare(a.navira!.published))[0]
+
+/** Startseite: die neueste Navira-Instanz, danach die Favoriten */
+export function homeProfiles(profiles: Profile[]): Profile[] {
+  const latest = latestNavira(profiles)
+  return [...(latest ? [latest] : []), ...profiles.filter((p) => p.favorite && p.id !== latest?.id)]
+}
 
 export const selectProfile = (id: string): Promise<void> => {
   // Sofort umschalten, gespeichert wird im Hintergrund.
@@ -106,7 +139,7 @@ export const selectProfile = (id: string): Promise<void> => {
 }
 
 export const launchProfile = (profile: Profile): Promise<boolean> =>
-  attempt(`${profile.name} startet nicht`, () => api.launch(profile.id))
+  attempt(t('{0} startet nicht', profile.name), () => api.launch(profile.id))
 
 /** Angemeldet heißt: ein aktiver Account, dessen Anmeldung nicht abgelaufen ist. */
 export const useSignedIn = (): boolean => useStore((s) => s.accounts.some((a) => a.active && !a.loginError))
@@ -121,20 +154,22 @@ export async function init(): Promise<void> {
   on('notice', pushNotice)
   on('accounts', (accounts) =>
     // Nach dem Abmelden beginnt die nächste Sitzung wieder auf der Startseite.
-    set(accounts.some((a) => a.active && !a.loginError) ? { accounts } : { accounts, view: 'home', dialog: null })
+    set(accounts.some((a) => a.active && !a.loginError) ? { accounts } : { accounts, view: 'home', dialog: null, socialsOpen: false, socialsFriend: null })
   )
   on('loginPhase', (loginPhase) => set({ loginPhase }))
   on('update', (update) => set({ update }))
   on('profiles', (profiles) => set({ profiles }))
+  on('socials', (socials) => set({ socials }))
   on('maximized', (maximized) => set({ maximized }))
 
-  await attempt('Launcher konnte nicht vollständig laden', async () => {
-    const [profiles, settings, system, accounts, games, logs, update] = await Promise.all([
-      api.listProfiles(), api.getSettings(), api.getSystemInfo(), api.listAccounts(), api.getGameStates(), api.getLogs(), api.getUpdateState()
+  await attempt(t('Launcher konnte nicht vollständig laden'), async () => {
+    const [profiles, settings, system, accounts, games, logs, update, socials] = await Promise.all([
+      api.listProfiles(), api.getSettings(), api.getSystemInfo(), api.listAccounts(), api.getGameStates(), api.getLogs(), api.getUpdateState(), api.getSocials()
     ])
+    applyLanguage(settings)
     // Während des Ladens können schon Zeilen per Ereignis angekommen sein.
     const known = new Set(logs.map((l) => l.id))
-    set((s) => ({ profiles, settings, system, accounts, update, logs: [...logs, ...s.logs.filter((l) => !known.has(l.id))], games: Object.fromEntries(games.map((g) => [g.key, g])) }))
+    set((s) => ({ profiles, settings, system, accounts, update, socials, logs: [...logs, ...s.logs.filter((l) => !known.has(l.id))], games: Object.fromEntries(games.map((g) => [g.key, g])) }))
   })
   set({ ready: true })
   void api.rendererReady()

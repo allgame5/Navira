@@ -13,10 +13,13 @@ import { refreshExpiring, setAccountListener } from './services/accounts.ts'
 import { syncDiscord } from './services/discord.ts'
 import { getGameStates, initGame, runningCount } from './services/game.ts'
 import { latestRelease } from './services/manifest.ts'
+import { syncNavira } from './services/navira.ts'
 import { listProfiles } from './services/profiles.ts'
 import { getSettings, updateSettings } from './services/settings.ts'
+import { initSocials, syncSocials } from './services/socials.ts'
 import { checkForUpdate, initUpdater } from './services/updater.ts'
-import { createMainWindow, fadeIn, isTrusted, loadMain, openSplash } from './windows.ts'
+import { createMainWindow, fadeIn, isTrusted, loadMain, openSplash } from './windows.ts'import { setLanguage, t } from '../shared/i18n.ts'
+
 
 const TOKEN_CHECK_MS = 30 * 60_000
 /** Frühere Namen des Launchers, der jüngste zuerst: Es werden nur Daten aus dem ersten Treffer übernommen. */
@@ -61,7 +64,7 @@ async function checkForRelease(): Promise<void> {
   const seen = getSettings().lastSeenRelease
   if (seen === latest) return
   updateSettings({ lastSeenRelease: latest })
-  if (seen) notify({ kind: 'info', title: `Minecraft ${latest} ist da`, body: 'Lege unter Versions ein Profil dafür an.' })
+  if (seen) notify({ kind: 'info', title: t('Minecraft {0} ist da', latest), body: t('Lege unter Versions eine Instanz dafür an.') })
 }
 
 function connectServices(rendererReady: () => void): void {
@@ -69,7 +72,11 @@ function connectServices(rendererReady: () => void): void {
     net.fetch(pathToFileURL(join(paths.images, basename(decodeURIComponent(new URL(req.url).pathname)))).href)
   )
   setLogSink((batch) => emit('logs', batch))
-  setAccountListener((list) => emit('accounts', list))
+  setAccountListener((list) => {
+    emit('accounts', list)
+    syncSocials()
+  })
+  initSocials({ state: (s) => emit('socials', s), notice: notify })
   initUpdater((s) => emit('update', s), () => getGameStates().length > 0)
   initGame({
     progress: (p) => emit('progress', p),
@@ -86,6 +93,8 @@ function connectServices(rendererReady: () => void): void {
 
 /** Ladescreen zeigen, alles vorbereiten, dann Login-Screen oder Hauptansicht einblenden. */
 async function boot(): Promise<void> {
+  initPaths(app.getPath('userData'))
+  setLanguage(getSettings().language)
   const splash = await openSplash()
   // Kein Schritt darf den Start aufhalten: Fehler und langsame Server laufen im Hintergrund weiter.
   const step = async (text: string, percent: number, maxMs: number, work: () => Promise<unknown>): Promise<void> => {
@@ -94,16 +103,17 @@ async function boot(): Promise<void> {
     await Promise.all([Promise.race([safe, delay(maxMs)]), delay(MIN_STEP_MS)])
   }
 
-  initPaths(app.getPath('userData'))
+  splash.status(t('Prüfe Updates…'), 10)
   let rendererReady = (): void => {}
   const ready = new Promise<void>((resolve) => (rendererReady = resolve))
   connectServices(() => rendererReady())
-  launcherLog('INFO', `${APP_NAME} ${app.getVersion()} gestartet`)
+  launcherLog('INFO', t('{0} {1} gestartet', APP_NAME, app.getVersion()))
 
-  await step('Prüfe Updates…', 25, 5000, checkForUpdate)
-  await step('Prüfe Anmeldung…', 55, 10_000, refreshExpiring)
+  await step(t('Prüfe Updates…'), 25, 5000, checkForUpdate)
+  await step(t('Prüfe Anmeldung…'), 55, 10_000, refreshExpiring)
   win = createMain()
-  await step('Lade Profile…', 85, 15_000, async () => {
+  await step(t('Lade Instanzen…'), 75, 4000, () => syncNavira(true))
+  await step(t('Öffne Launcher…'), 90, 15_000, async () => {
     await loadMain(win!)
     await ready
   })
@@ -111,13 +121,14 @@ async function boot(): Promise<void> {
   visible = true
   await fadeIn(win)
   syncDiscord()
+  syncSocials()
 
   setInterval(() => void refreshExpiring(), TOKEN_CHECK_MS)
-  checkForRelease().catch((e: Error) => launcherLog('WARN', `Versionsprüfung nicht möglich: ${e.message}`))
+  checkForRelease().catch((e: Error) => launcherLog('WARN', t('Versionsprüfung nicht möglich: {0}', e.message)))
 }
 
 function fail(e: unknown): void {
-  dialog.showErrorBox(`${APP_NAME} kann nicht starten`, e instanceof Error ? e.message : String(e))
+  dialog.showErrorBox(t('{0} kann nicht starten', APP_NAME), e instanceof Error ? e.message : String(e))
   app.exit(1)
 }
 
@@ -139,5 +150,5 @@ try {
     app.whenReady().then(boot).catch(fail)
   }
 } catch (e) {
-  fail(new Error(`Die Daten des bisherigen Launchers konnten nicht übernommen werden. Schließe den alten Launcher und Minecraft und starte erneut.\n\n${(e as Error).message}`))
+  fail(new Error(t('Die Daten des bisherigen Launchers konnten nicht übernommen werden. Schließe den alten Launcher und Minecraft und starte erneut.\n\n{0}', (e as Error).message)))
 }

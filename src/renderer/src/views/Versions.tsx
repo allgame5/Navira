@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Download, Plus, RefreshCw, Search } from 'lucide-react'
+import { LOADER_NAMES } from '../../../shared/types.ts'
 import { Button, Empty, IconButton, Page, Segmented } from '../components/ui.tsx'
 import { ProgressCard } from '../components/ProgressCard.tsx'
 import { formatDate } from '../format.ts'
-import { api, attempt, loadVersions, openDialog, saveSettings, useStore } from '../store.ts'
+import { api, attempt, loadVersions, openDialog, saveSettings, useStore } from '../store.ts'import { t } from '../../../shared/i18n.ts'
+
 
 type Filter = 'release' | 'snapshot' | 'old' | 'installed'
 const PAGE = 60
@@ -35,45 +37,45 @@ export function Versions() {
 
   return (
     <Page
-      title="Versions"
+      title={t('Versions')}
       actions={
         <>
           <Segmented value={filter} onChange={pick} options={[
-            { value: 'release', label: 'Releases' }, { value: 'snapshot', label: 'Snapshots' }, { value: 'old', label: 'Alt' }, { value: 'installed', label: 'Installiert' }
+            { value: 'release', label: t('Releases') }, { value: 'snapshot', label: t('Snapshots') }, { value: 'old', label: t('Beta und Alpha') }, { value: 'installed', label: t('Installiert') }
           ]} />
           <div className="relative">
             <Search size={16} className="absolute top-3 left-3.5 text-muted" />
-            <input className="field w-48 pl-10" aria-label="Version suchen" placeholder="Version suchen" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input className="field w-48 pl-10" aria-label={t('Version suchen')} placeholder={t('Version suchen')} value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
-          <IconButton label="Liste aktualisieren" onClick={() => loadVersions(true)}><RefreshCw size={17} /></IconButton>
+          <IconButton label={t('Liste aktualisieren')} onClick={() => loadVersions(true)}><RefreshCw size={17} /></IconButton>
         </>
       }
     >
       {progress && <ProgressCard progress={progress} className="mb-4" />}
       <div className="glass min-h-0 flex-1 overflow-y-auto rounded-3xl p-2">
         {error && !versions.length ? (
-          <Empty><div>Versionsliste nicht geladen: {error}<br /><Button className="mt-4" onClick={() => loadVersions(true)}>Erneut versuchen</Button></div></Empty>
+          <Empty><div>{t('Versionsliste nicht geladen: {0}', error)}<br /><Button className="mt-4" onClick={() => loadVersions(true)}>{t('Erneut versuchen')}</Button></div></Empty>
         ) : !versions.length ? (
-          <Empty>Versionen werden geladen …</Empty>
+          <Empty>{t('Versionen werden geladen …')}</Empty>
         ) : !shown.length ? (
-          <Empty>{query ? `Keine Version passt zu „${query}“.` : 'Noch keine Version installiert. Beim ersten Start eines Profils passiert das automatisch.'}</Empty>
+          <Empty>{query ? t('Keine Version passt zu „{0}“.', query) : t('Noch keine Version installiert. Beim ersten Start einer Instanz passiert das automatisch.')}</Empty>
         ) : (
           <ul>
             {shown.slice(0, limit).map((v) => (
               <li key={v.id} className="flex items-center gap-4 rounded-2xl py-2 pr-2 pl-4 hover:bg-white/5">
                 <span className="w-44 truncate font-bold select-text">{v.id}</span>
-                <span className="w-24 text-sm text-muted">{TYPES[v.type]}</span>
+                <span className="w-20 text-sm text-muted">{TYPES[v.type]}</span>
                 <span className="w-28 text-sm text-muted tabular-nums">{formatDate(v.releaseTime)}</span>
-                <span className="flex-1 text-sm text-muted">{v.fabric && 'Fabric verfügbar'}</span>
+                <span className="flex-1 text-sm text-muted">{v.loaders.filter((l) => l !== 'vanilla').map((l) => LOADER_NAMES[l]).join(', ')}</span>
                 {v.installed ? (
-                  <span className="px-4 text-sm font-semibold text-ok">Installiert</span>
+                  <span className="px-4 text-sm font-semibold text-ok">{t('Installiert')}</span>
                 ) : (
-                  <Button disabled={!!progress} onClick={() => attempt(`${v.id} nicht installiert`, () => api.installVersion(v.id))}><Download size={16} /> Installieren</Button>
+                  <Button disabled={!!progress} onClick={() => attempt(t('{0} nicht installiert', v.id), () => api.installVersion(v.id))}><Download size={16} />{t('Installieren')}</Button>
                 )}
-                <Button onClick={() => openDialog({ type: 'profile', profile: null, mcVersion: v.id })}><Plus size={16} /> Profil</Button>
+                <Button onClick={() => openDialog({ type: 'profile', profile: null, mcVersion: v.id })}><Plus size={16} />{t('Instanz')}</Button>
               </li>
             ))}
-            {shown.length > limit && <li className="p-3 text-center"><Button onClick={() => setLimit(limit + PAGE)}>Mehr anzeigen</Button></li>}
+            {shown.length > limit && <li className="p-3 text-center"><Button onClick={() => setLimit(limit + PAGE)}>{t('Mehr anzeigen')}</Button></li>}
           </ul>
         )}
       </div>

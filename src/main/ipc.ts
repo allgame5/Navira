@@ -8,15 +8,18 @@ import { paths } from './core/paths.ts'
 import { clearLogs, getLogs } from './core/log.ts'
 import * as accounts from './services/accounts.ts'
 import { MS_CLIENT_ID } from './services/auth-config.ts'
+import * as content from './services/content.ts'
 import * as crashes from './services/crashes.ts'
 import { syncDiscord } from './services/discord.ts'
 import * as game from './services/game.ts'
 import * as java from './services/java.ts'
+import { listLoaderVersions } from './services/loaders.ts'
 import * as manifest from './services/manifest.ts'
-import * as mods from './services/mods.ts'
 import * as profiles from './services/profiles.ts'
 import * as settings from './services/settings.ts'
+import * as socials from './services/socials.ts'
 import * as updater from './services/updater.ts'
+import { t } from '../shared/i18n.ts'
 
 interface Context {
   window(): BrowserWindow
@@ -48,6 +51,7 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
     updateSettings: async (patch) => {
       const next = settings.updateSettings(patch)
       syncDiscord()
+      if (patch.socials !== undefined) socials.syncSocials()
       return next
     },
 
@@ -62,8 +66,12 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
       profilesChanged()
       return profile
     },
+    setFavorite: async (id, favorite) => {
+      profiles.setFavorite(id, favorite)
+      profilesChanged()
+    },
     deleteProfile: async (id, trashFiles) => {
-      if (game.getGameStates().some((s) => s.key === id)) throw new Error('Das Profil wird gerade benutzt.')
+      if (game.getGameStates().some((s) => s.key === id)) throw new Error(t('Die Instanz wird gerade benutzt.'))
       const profile = profiles.getProfile(id)
       // Eigene Ordner des Nutzers bleiben immer liegen; verwaltete wandern in den Papierkorb.
       if (trashFiles && !profile.gameDir) await shell.trashItem(profiles.gameDirOf(profile))
@@ -76,19 +84,19 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
     },
     pickImage: async () => {
       const source = await pick({
-        title: 'Profilbild wählen',
+        title: t('Bild wählen'),
         properties: ['openFile'],
-        filters: [{ name: 'Bilder', extensions: ['png', 'jpg', 'jpeg', 'webp', 'avif'] }]
+        filters: [{ name: t('Bilder'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'avif'] }]
       })
       if (!source) return null
       const name = `${randomUUID()}${extname(source).toLowerCase()}`
       await copyFile(source, join(paths.images, name))
       return `file:${name}`
     },
-    pickFolder: () => pick({ title: 'Spielordner wählen', properties: ['openDirectory', 'createDirectory'] }),
+    pickFolder: () => pick({ title: t('Spielordner wählen'), properties: ['openDirectory', 'createDirectory'] }),
 
     listVersions: (refresh) => manifest.listVersions(refresh),
-    listFabricLoaders: (v) => manifest.listFabricLoaders(v),
+    listLoaderVersions: (loader, v) => listLoaderVersions(loader, v),
     installVersion: (v) => game.installVersion(v),
 
     launch: async (id) => {
@@ -114,14 +122,14 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
     listJava: () => java.listJava(),
     pickJava: async () => {
       const file = await pick({
-        title: 'Java-Programmdatei wählen (bin/java)',
+        title: t('Java-Programmdatei wählen (bin/java)'),
         properties: ['openFile'],
         filters: process.platform === 'win32' ? [{ name: 'Java', extensions: ['exe'] }] : []
       })
       if (!file) return null
-      if (!/^javaw?(\.exe)?$/i.test(basename(file))) throw new Error('Bitte wähle die Datei „java“ im bin-Ordner deiner Java-Installation.')
+      if (!/^javaw?(\.exe)?$/i.test(basename(file))) throw new Error(t('Bitte wähle die Datei „java“ im bin-Ordner deiner Java-Installation.'))
       const install = await java.inspectJava(file)
-      if (!install) throw new Error('Diese Datei ist keine funktionierende Java-Installation.')
+      if (!install) throw new Error(t('Diese Datei ist keine funktionierende Java-Installation.'))
       return install
     },
 
@@ -140,11 +148,28 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
     readCrash: (path) => crashes.readCrash(path),
     listSessions: async () => profiles.listSessions(),
 
-    searchMods: (query, id, offset) => mods.searchMods(query, profiles.getProfile(id), offset),
-    installMod: (projectId, id) => mods.installMod(projectId, profiles.getProfile(id)),
-    listMods: (id) => mods.listMods(profiles.getProfile(id)),
-    toggleMod: (id, file) => mods.toggleMod(profiles.getProfile(id), file),
-    removeMod: (id, file) => shell.trashItem(mods.modFile(profiles.getProfile(id), file)),
+    searchContent: (type, query, id, offset) => content.searchContent(type, query, id ? profiles.getProfile(id) : null, offset),
+    installContent: (type, projectId, id, world) => content.installContent(type, projectId, profiles.getProfile(id), world),
+    installModpack: (projectId) => game.installPack(projectId),
+    listContent: (type, id, world) => content.listContent(type, profiles.getProfile(id), world),
+    toggleContent: (type, id, file, world) => content.toggleContent(type, profiles.getProfile(id), file, world),
+    removeContent: (type, id, file, world) => shell.trashItem(content.contentFile(type, profiles.getProfile(id), file, world)),
+    listWorlds: (id) => content.listWorlds(profiles.getProfile(id)),
+
+    getSocials: async () => socials.getSocials(),
+    socialsEnable: () => socials.enableSocials(),
+    socialsReconnect: async () => socials.reconnect(),
+    socialsHistory: async (id) => socials.loadHistory(id),
+    socialsRead: async (id) => socials.markRead(id),
+    socialsTyping: async (id) => socials.sendTyping(id),
+    socialsSend: (id, text, image) => socials.sendMessage(id, text, image),
+    socialsImage: (id, key) => socials.loadImage(id, key),
+    socialsSkin: (id) => socials.loadSkin(id),
+    socialsTrust: async (id) => socials.trustFriend(id),
+    socialsCode: async (id) => socials.safetyCode(id),
+    socialsAdd: async (name) => socials.addFriend(name),
+    socialsAccept: async (id) => socials.acceptFriend(id),
+    socialsRemove: async (id) => socials.removeFriend(id),
 
     getUpdateState: async () => updater.getUpdateState(),
     checkForUpdate: () => updater.checkForUpdate(),
@@ -153,7 +178,7 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
 
     rendererReady: async () => rendererReady(),
     openExternal: async (url) => {
-      if (new URL(url).protocol !== 'https:') throw new Error('Nur https-Links werden geöffnet.')
+      if (new URL(url).protocol !== 'https:') throw new Error(t('Nur https-Links werden geöffnet.'))
       await shell.openExternal(url)
     },
     windowMinimize: async () => window().minimize(),
@@ -163,7 +188,7 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
 
   for (const method of API_METHODS) {
     ipcMain.handle(method, async (event, ...args: unknown[]): Promise<IpcResult> => {
-      if (!isTrusted(event.senderFrame?.url ?? '')) return { ok: false, error: 'Zugriff verweigert.' }
+      if (!isTrusted(event.senderFrame?.url ?? '')) return { ok: false, error: t('Zugriff verweigert.') }
       try {
         return { ok: true, data: await (api[method] as (...a: unknown[]) => Promise<unknown>)(...args) }
       } catch (e) {

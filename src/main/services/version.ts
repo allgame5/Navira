@@ -1,4 +1,6 @@
 import os from 'node:os'
+import type { DownloadTask } from '../core/http.ts'
+import { paths, safeJoin } from '../core/paths.ts'
 
 export interface Rule {
   action: 'allow' | 'disallow'
@@ -80,6 +82,27 @@ export function rulesAllow(rules: Rule[] | undefined, platform: Platform, featur
   return allowed
 }
 
+/** "gruppe:artefakt:version[:classifier][@ext]" → Maven-Pfad */
+export function mavenPath(name: string): string {
+  const [coords = '', ext = 'jar'] = name.split('@')
+  const [group = '', artifact = '', version = '', classifier] = coords.split(':')
+  const file = `${artifact}-${version}${classifier ? `-${classifier}` : ''}.${ext}`
+  return `${group.replaceAll('.', '/')}/${artifact}/${version}/${file}`
+}
+
+/** Pfad im Bibliotheksordner und, falls es eine Adresse gibt, der Download dazu. */
+export function libraryFile(lib: Library): { path: string; task: DownloadTask | null } | null {
+  const artifact = lib.downloads?.artifact
+  if (lib.downloads && !artifact) return null
+  const path = safeJoin(paths.libraries, artifact?.path ?? mavenPath(lib.name))
+  // Eine leere Adresse heißt: Der Installer des Loaders hat die Datei selbst erzeugt.
+  if (artifact) return { path, task: artifact.url ? { url: artifact.url, sha1: artifact.sha1, size: artifact.size, path } : null }
+  return { path, task: { url: (lib.url || 'https://libraries.minecraft.net/') + mavenPath(lib.name), sha1: lib.sha1, size: lib.size, path } }
+}
+
+export const libraryDownloads = (libraries: Library[]): DownloadTask[] =>
+  libraries.filter((l) => rulesAllow(l.rules, currentPlatform())).flatMap((l) => libraryFile(l)?.task ?? [])
+
 /** gruppe:artefakt:classifier ohne Version, um doppelte Bibliotheken zu erkennen */
 const libraryKey = (lib: Library): string => {
   const [group, artifact, , classifier = ''] = lib.name.split(':')
@@ -88,12 +111,17 @@ const libraryKey = (lib: Library): string => {
 
 /** Legt ein Loader-Profil über die Vanilla-Version. Bibliotheken des Loaders gewinnen (z. B. neueres ASM). */
 export function mergeVersions(parent: VersionJson, child: VersionJson): VersionJson {
-  const own = new Set(child.libraries.map(libraryKey))
+  // Alte Forge-Versionen wiederholen Vanilla-Einträge ohne Download-Angaben. Dann gilt der Eintrag von Vanilla.
+  const known = new Map(parent.libraries.map((l) => [`${l.name}|${!!l.natives}`, l]))
+  const libraries = child.libraries
+    .map((l) => (l.downloads ? l : (known.get(`${l.name}|${!!l.natives}`) ?? l)))
+    .filter((l) => l.downloads || !l.natives)
+  const own = new Set(libraries.map(libraryKey))
   return {
     ...parent,
     id: child.id,
     mainClass: child.mainClass,
-    libraries: [...child.libraries, ...parent.libraries.filter((l) => !own.has(libraryKey(l)))],
+    libraries: [...libraries, ...parent.libraries.filter((l) => !own.has(libraryKey(l)))],
     minecraftArguments: child.minecraftArguments ?? parent.minecraftArguments,
     arguments: parent.arguments || child.arguments
       ? {

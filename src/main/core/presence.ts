@@ -1,4 +1,5 @@
-import type { Profile } from '../../shared/types.ts'
+import { t } from '../../shared/i18n.ts'
+import { LOADER_NAMES, type Profile } from '../../shared/types.ts'
 
 export interface Activity {
   details: string
@@ -18,11 +19,11 @@ const fit = (text: string): string => (text.length > 128 ? `${text.slice(0, 127)
 /** Was im Discord-Status steht: das laufende Spiel, sonst der Launcher mit dem gewählten Profil. */
 export function buildActivity(play: PlayInfo | null, selectedProfile: string | null, imageKey: string, imageText: string): Activity {
   const assets = imageKey ? { assets: { large_image: imageKey, large_text: imageText } } : {}
-  if (!play) return { details: `Im ${imageText}`, state: fit(selectedProfile ?? 'Wählt ein Profil aus'), ...assets }
+  if (!play) return { details: t('Im {0}', imageText), state: fit(selectedProfile ?? t('Wählt ein Profil aus')), ...assets }
   const { name, mcVersion, loader } = play.profile
   return {
-    details: fit(`Spielt ${name}`),
-    state: fit(`Minecraft ${mcVersion} (${loader === 'fabric' ? 'Fabric' : 'Vanilla'})`),
+    details: fit(`${t('Spielt')} ${name}`),
+    state: fit(`Minecraft ${mcVersion} (${LOADER_NAMES[loader]})`),
     timestamps: { start: play.since },
     ...assets
   }

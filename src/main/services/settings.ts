@@ -1,4 +1,5 @@
 import os from 'node:os'
+import { setLanguage } from '../../shared/i18n.ts'
 import type { Settings } from '../../shared/types.ts'
 import { JsonStore } from '../core/store.ts'
 
@@ -14,6 +15,8 @@ const defaults = (): Settings => ({
   minimizeOnLaunch: true,
   discordPresence: true,
   showSnapshots: false,
+  language: new Intl.NumberFormat().resolvedOptions().locale.startsWith('de') ? 'de' : 'en',
+  socials: true,
   activeProfileId: null,
   lastSeenRelease: null
 })
@@ -33,6 +36,8 @@ export function updateSettings(patch: Partial<Settings>): Settings {
   next.ramMb = clampRam(Number(next.ramMb) || base.ramMb)
   next.width = Math.max(640, Math.round(Number(next.width) || base.width))
   next.height = Math.max(480, Math.round(Number(next.height) || base.height))
+  if (next.language !== 'en') next.language = 'de'
+  setLanguage(next.language)
   next.msClientId = String(next.msClientId).trim()
   return store.set(next)
 }

@@ -4,14 +4,17 @@ import { unzipSync } from 'fflate'
 import type { Loader } from '../../shared/types.ts'
 import { paths, safeJoin } from '../core/paths.ts'
 import { downloadAll, parallel, type DownloadProgress, type DownloadTask } from '../core/http.ts'
-import { clientJarPath, getFabricJson, getVersionJson, mavenPath } from './manifest.ts'
-import { currentPlatform, mergeVersions, rulesAllow, type Library, type VersionJson } from './version.ts'
+import { getForgeJson, namedClientJar } from './forge.ts'
+import { getMetaJson, isMetaLoader, pickLoaderVersion } from './loaders.ts'
+import { clientJarPath, getVersionJson } from './manifest.ts'
+import { currentPlatform, libraryFile, mavenPath, mergeVersions, rulesAllow, type Library, type VersionJson } from './version.ts'
 import { resolveJava } from './java.ts'
+import { t } from '../../shared/i18n.ts'
 
 export interface InstallRequest {
   mcVersion: string
   loader: Loader
-  fabricVersion: string | null
+  loaderVersion: string | null
   javaPath: string | null
   /** Ordner für sehr alte Versionen, die Assets im Spielordner erwarten */
   gameDir?: string
@@ -37,25 +40,16 @@ interface AssetIndex {
 
 type Report = (stage: string, progress?: DownloadProgress) => void
 
-function libraryTasks(libraries: Library[]): { classpath: DownloadTask[]; natives: { task: DownloadTask; exclude: string[] }[] } {
+function libraryTasks(libraries: Library[]): { classpath: string[]; downloads: DownloadTask[]; natives: { task: DownloadTask; exclude: string[] }[] } {
   const platform = currentPlatform()
-  const classpath: DownloadTask[] = []
+  const classpath: string[] = []
+  const downloads: DownloadTask[] = []
   const natives: { task: DownloadTask; exclude: string[] }[] = []
   for (const lib of libraries) {
     if (!rulesAllow(lib.rules, platform)) continue
-    const artifact = lib.downloads?.artifact
-    if (artifact) {
-      classpath.push({
-        url: artifact.url,
-        sha1: artifact.sha1,
-        size: artifact.size,
-        path: safeJoin(paths.libraries, artifact.path ?? mavenPath(lib.name))
-      })
-    } else if (!lib.downloads) {
-      const rel = mavenPath(lib.name)
-      const base = lib.url ?? 'https://libraries.minecraft.net/'
-      classpath.push({ url: base + rel, sha1: lib.sha1, size: lib.size, path: safeJoin(paths.libraries, rel) })
-    }
+    const file = libraryFile(lib)
+    if (file) classpath.push(file.path)
+    if (file?.task) downloads.push(file.task)
     const classifier = lib.natives?.[platform.name]?.replace('${arch}', platform.arch === 'x86' ? '32' : '64')
     const native = classifier ? lib.downloads?.classifiers?.[classifier] : undefined
     if (native) {
@@ -70,7 +64,7 @@ function libraryTasks(libraries: Library[]): { classpath: DownloadTask[]; native
       })
     }
   }
-  return { classpath, natives }
+  return { classpath, downloads, natives }
 }
 
 async function extractNatives(archives: { task: DownloadTask; exclude: string[] }[], target: string): Promise<void> {
@@ -91,30 +85,47 @@ async function extractNatives(archives: { task: DownloadTask; exclude: string[] 
 }
 
 export async function install(req: InstallRequest, report: Report, signal?: AbortSignal): Promise<Installation> {
-  report('Versionsdaten werden geladen')
+  report(t('Versionsdaten werden geladen'))
   const vanilla = await getVersionJson(req.mcVersion, signal)
-  const version =
-    req.loader === 'fabric' ? mergeVersions(vanilla, await getFabricJson(req.mcVersion, req.fabricVersion, signal)) : vanilla
-  if (!vanilla.downloads?.client || !version.assetIndex) throw new Error(`Minecraft ${req.mcVersion} ist unvollständig beschrieben.`)
+  if (!vanilla.downloads?.client || !vanilla.assetIndex) throw new Error(t('Minecraft {0} ist unvollständig beschrieben.', req.mcVersion))
 
-  report('Java wird gesucht')
-  const java = await resolveJava(version.javaVersion ?? { component: 'jre-legacy', majorVersion: 8 }, req.javaPath, signal)
+  report(t('Java wird gesucht'))
+  const java = await resolveJava(vanilla.javaVersion ?? { component: 'jre-legacy', majorVersion: 8 }, req.javaPath, signal)
 
-  const index = version.assetIndex
+  const client = vanilla.downloads.client
+  const clientTask: DownloadTask = { url: client.url, sha1: client.sha1, size: client.size, path: clientJarPath(vanilla.id) }
+  const downloading = (p: DownloadProgress): void => {
+    if (p.totalBytes > 0) report(t('Dateien werden heruntergeladen'), p)
+  }
+
+  let version = vanilla
+  let clientJar = clientTask.path
+  if (req.loader !== 'vanilla') {
+    const wanted = await pickLoaderVersion(req.loader, req.mcVersion, req.loaderVersion)
+    if (isMetaLoader(req.loader)) {
+      version = mergeVersions(vanilla, await getMetaJson(req.loader, req.mcVersion, wanted, signal))
+    } else {
+      // Der Installer von Forge und NeoForge braucht Java und die Client-Datei schon vorher.
+      await downloadAll([clientTask, ...java.downloads], { signal, onProgress: downloading })
+      const child = await getForgeJson(req.loader, req.mcVersion, wanted, java.path, report, signal, req.fullCheck)
+      version = mergeVersions(vanilla, child)
+      clientJar = await namedClientJar(vanilla.id, child.id)
+    }
+  }
+
+  const index = vanilla.assetIndex
   const indexPath = safeJoin(join(paths.assets, 'indexes'), `${index.id}.json`)
   await downloadAll([{ url: index.url, sha1: index.sha1, size: index.size, path: indexPath }], { signal })
   const assets = JSON.parse(await readFile(indexPath, 'utf8')) as AssetIndex
   const objectPath = (hash: string): string => join(paths.assets, 'objects', hash.slice(0, 2), hash)
 
-  const { classpath, natives } = libraryTasks(version.libraries)
-  const client = vanilla.downloads.client
-  const clientTask: DownloadTask = { url: client.url, sha1: client.sha1, size: client.size, path: clientJarPath(vanilla.id) }
+  const { classpath, downloads, natives } = libraryTasks(version.libraries)
   const logFile = version.logging?.client?.file
   const logConfig = logFile ? safeJoin(join(paths.assets, 'log_configs'), logFile.id) : null
 
   const tasks: DownloadTask[] = [
     clientTask,
-    ...classpath,
+    ...downloads,
     ...natives.map((n) => n.task),
     ...java.downloads,
     ...Object.values(assets.objects).map(({ hash, size }) => ({
@@ -127,15 +138,13 @@ export async function install(req: InstallRequest, report: Report, signal?: Abor
   ]
   if (logFile && logConfig) tasks.push({ url: logFile.url, sha1: logFile.sha1, size: logFile.size, path: logConfig })
 
-  report('Dateien werden geprüft')
+  report(t('Dateien werden geprüft'))
   await downloadAll(req.fullCheck ? tasks.map((t) => ({ ...t, quickCheck: false })) : tasks, {
     signal,
-    onProgress: (p) => {
-      if (p.totalBytes > 0) report('Dateien werden heruntergeladen', p)
-    }
+    onProgress: downloading
   })
 
-  report('Natives werden entpackt')
+  report(t('Natives werden entpackt'))
   const nativesDir = join(paths.natives, version.id)
   await extractNatives(natives, nativesDir)
 
@@ -154,7 +163,7 @@ export async function install(req: InstallRequest, report: Report, signal?: Abor
   return {
     version,
     javaPath: java.path,
-    classpath: [...new Set([...classpath.map((t) => t.path), clientTask.path])].join(delimiter),
+    classpath: [...new Set([...classpath, clientJar])].join(delimiter),
     nativesDir,
     assetsRoot: paths.assets,
     legacyAssetsDir,

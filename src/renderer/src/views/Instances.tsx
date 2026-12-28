@@ -54,13 +54,14 @@ function Card({ profile: p, selected, pinned, list }: { profile: Profile; select
   }
   return (
     <li className="group relative">
-      <button {...open} className={`card block aspect-[16/9] w-full ${selected ? 'card-active' : ''}`}>
-        <img src={imageUrl(p.image)} alt="" className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105" />
-        <span className="absolute inset-0 bg-linear-to-t from-[#070a10]/90 via-[#070a10]/35 to-[#070a10]/5" />
-        {running && <span className="absolute top-2.5 left-2.5 rounded-md bg-black/65 px-2 py-1 text-xs font-semibold text-ok">{t('Läuft')}</span>}
-        <span className="absolute inset-x-3.5 bottom-3">
-          <span className="block truncate text-xl leading-snug font-semibold">{p.name}</span>
-          <span className="block truncate text-xs text-ink/75">{detail}</span>
+      <button {...open} className={`card block w-full ${selected ? 'card-active' : ''}`}>
+        <span className="relative block aspect-[2/1] overflow-hidden">
+          <img src={imageUrl(p.image)} alt="" className="size-full object-cover transition duration-500 group-hover:scale-105" />
+          {running && <span className="absolute top-2.5 left-2.5 rounded-md bg-black/65 px-2 py-1 text-xs font-semibold text-ok">{t('Läuft')}</span>}
+        </span>
+        <span className="block px-3.5 pt-2.5 pb-3.5">
+          <span className="block truncate font-bold">{p.name}</span>
+          <span className="block truncate text-xs text-muted">{detail}</span>
         </span>
       </button>
       <FavoriteButton profile={p} pinned={pinned} className={`absolute! top-2.5 right-2.5 ${pinned || p.favorite ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}`} />
@@ -78,40 +79,34 @@ function Details({ profile: p, pinned }: { profile: Profile; pinned: boolean }) 
     [t('Spielzeit'), p.playTimeSec ? formatDuration(p.playTimeSec) : '–']
   ]
   return (
-    <aside aria-label={p.name} className="glass flex w-[clamp(17rem,24vw,22rem)] shrink-0 flex-col overflow-hidden rounded-2xl">
-      <div key={p.id} className="animate-fade flex min-h-0 flex-1 flex-col">
-        <div className="relative h-[clamp(8rem,24vh,12rem)] shrink-0">
-          <img src={imageUrl(p.image)} alt="" className="size-full object-cover [mask-image:linear-gradient(#000_55%,transparent)]" />
-          <span className="absolute top-3.5 left-3.5 rounded-md bg-black/60 px-2 py-1 text-xs font-semibold">{t(GROUPS.find((g) => g.id === groupOf(p))!.label)}</span>
-          <FavoriteButton profile={p} pinned={pinned} className="absolute! top-3 right-3" />
+    <section aria-label={p.name} className="glass relative shrink-0 overflow-hidden rounded-2xl">
+      <img key={p.id} src={imageUrl(p.image)} alt="" className="animate-fade absolute inset-y-0 right-0 h-full w-3/5 object-cover [mask-image:linear-gradient(to_right,transparent,#000_65%)]" />
+      <div className="relative flex min-h-[clamp(10.5rem,27vh,14rem)] flex-col justify-between gap-4 p-5">
+        <div className="max-w-[60%]">
+          <h2 className="line-clamp-2 text-3xl leading-tight font-bold tracking-[-0.02em]">{p.name}</h2>
+          {p.subtitle && <p className="mt-1 truncate text-sm text-ink/75">{p.subtitle}</p>}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
-          <h2 className="mt-1 text-2xl leading-snug font-semibold break-words">{p.name}</h2>
-          <p className="mt-0.5 text-sm text-muted">{p.mcVersion} · {LOADER_NAMES[p.loader]}</p>
-          <dl className="mt-3">
-            {rows.map(([label, value]) => (
-              <div key={label} className="flex justify-between gap-4 border-b border-white/10 py-2 text-sm">
-                <dt className="text-muted">{label}</dt>
-                <dd className="truncate font-medium" title={value}>{value}</dd>
-              </div>
-            ))}
-          </dl>
-          {p.subtitle && <p className="mt-4 text-sm leading-relaxed text-muted select-text">{p.subtitle}</p>}
-        </div>
-      </div>
-      <div className="flex flex-col gap-2 px-5 pt-2 pb-5">
-        <Button onClick={() => setView('browse')}><Package size={16} /> {t('Mods und Packs')}</Button>
+        <dl className="flex gap-7">
+          {rows.map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-xs text-muted">{label}</dt>
+              <dd className="text-sm font-semibold">{value}</dd>
+            </div>
+          ))}
+        </dl>
         <div className="flex gap-2">
           {status === 'running' ? (
-            <Button className="flex-1" onClick={() => api.stopGame(p.id)}><Square size={13} fill="currentColor" /> {t('Beenden')}</Button>
+            <Button className="px-6!" onClick={() => api.stopGame(p.id)}><Square size={13} fill="currentColor" /> {t('Beenden')}</Button>
           ) : (
-            <Button variant="primary" className="flex-1" disabled={busy} onClick={() => launchProfile(p)}><Play size={15} fill="currentColor" /> {status === 'preparing' ? t('Startet …') : 'Launch'}</Button>
+            <Button variant="primary" className="px-7!" disabled={busy} onClick={() => launchProfile(p)}><Play size={15} fill="currentColor" /> {status === 'preparing' ? t('Startet …') : 'Launch'}</Button>
           )}
-          <IconButton label={t('{0} bearbeiten', p.name)} className="rim size-10! bg-white/8" onClick={() => openDialog({ type: 'profile', profile: p })}><Gear size={17} /></IconButton>
-          <IconButton label={t('Ordner von {0} öffnen', p.name)} className="rim size-10! bg-white/8" onClick={() => attempt(t('Ordner nicht geöffnet'), () => api.openProfileFolder(p.id))}><FolderOpen size={17} /></IconButton>
+          <Button className="bg-black/40!" onClick={() => setView('browse')}><Package size={16} /> {t('Mods und Packs')}</Button>
+          <IconButton label={t('{0} bearbeiten', p.name)} className="rim size-10! bg-black/40" onClick={() => openDialog({ type: 'profile', profile: p })}><Gear size={17} /></IconButton>
+          <IconButton label={t('Ordner von {0} öffnen', p.name)} className="rim size-10! bg-black/40" onClick={() => attempt(t('Ordner nicht geöffnet'), () => api.openProfileFolder(p.id))}><FolderOpen size={17} /></IconButton>
         </div>
       </div>
-    </aside>
+      <FavoriteButton profile={p} pinned={pinned} className="absolute! top-4 right-4" />
+    </section>
   )
 }
 
@@ -133,57 +128,45 @@ export function Instances() {
     .filter((g) => g.items.length)
 
   return (
-    <div className="flex h-full gap-5 px-6 pt-2 pb-6">
-      <div className="flex min-w-0 flex-1 flex-col" onWheel={wheel}>
-        <header className="flex items-end justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-semibold tracking-[-0.02em]">{t('Instanzen')}</h1>
-            <p className="mt-1 text-sm text-muted">{t('Wähle eine Version von Navira oder starte eine eigene Instanz.')}</p>
-          </div>
-          <Button variant="primary" onClick={() => openDialog({ type: 'profile', profile: null })}><Plus size={16} /> {t('Neue Instanz')}</Button>
-        </header>
-
-        <div className="mt-4 flex items-end justify-between gap-4 border-b border-white/12">
-          <div role="group" aria-label={t('Instanzen')} className="flex gap-5">
-            {[{ id: 'all' as const, label: 'Alle' }, ...GROUPS].map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                aria-pressed={tab === g.id}
-                onClick={() => setTab(g.id)}
-                className={`relative pb-3 text-sm font-semibold transition-colors after:absolute after:bottom-1 after:left-1/2 after:h-0.5 after:w-3 after:-translate-x-1/2 after:rounded-full ${tab === g.id ? 'text-ink after:bg-ink' : 'text-muted hover:text-ink'}`}
-              >
-                {t(g.label)}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-2 pb-2">
-            <div className="relative w-[clamp(9rem,16vw,14rem)]">
-              <Search size={15} className="absolute top-2.5 left-3 text-muted" />
-              <input className="field py-2! pl-9!" aria-label={t('Instanzen durchsuchen')} placeholder={t('Suchen')} value={query} onChange={(e) => setQuery(e.target.value)} />
-            </div>
-            <div role="group" aria-label={t('Ansicht')} className="flex rounded-lg border border-white/10 bg-black/30 p-0.5">
-              {[{ value: true, label: t('Liste'), Icon: List }, { value: false, label: t('Kacheln'), Icon: LayoutGrid }].map(({ value, label, Icon }) => (
-                <button key={label} type="button" aria-label={label} title={label} aria-pressed={list === value} onClick={() => setList(value)} className={`grid h-8 w-9 place-items-center rounded-md transition ${list === value ? 'bg-white/14 text-ink' : 'text-muted hover:text-ink'}`}><Icon size={16} /></button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {progress && <ProgressCard progress={progress} className="animate-rise mt-4" />}
-        <div data-scroll className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1">
-          {groups.map((g) => (
-            <section key={g.id} className="pt-4">
-              <h2 className="mb-2.5 text-sm font-semibold">{t(g.label)} <span className="ml-1.5 text-xs font-normal text-muted">{t(g.hint)}</span></h2>
-              <ul className={list ? 'flex flex-col gap-2' : 'grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3'}>
-                {g.items.map((p) => <Card key={p.id} profile={p} selected={p.id === active?.id} pinned={p.id === latest} list={list} />)}
-              </ul>
-            </section>
-          ))}
-          {!groups.length && <Empty>{needle ? t('Keine Instanz passt zu „{0}“.', query.trim()) : t('Hier ist noch nichts. Lege eine Instanz an oder lade ein Modpack unter Browse.')}</Empty>}
-        </div>
-      </div>
+    <div className="flex h-full flex-col px-9 pt-1 pb-6" onWheel={wheel}>
       {active && <Details profile={active} pinned={active.id === latest} />}
+      <header className="mt-5 flex items-center gap-4">
+        <h1 className="text-xl font-bold tracking-[-0.01em]">{t('Instanzen')}</h1>
+        <div role="group" aria-label={t('Instanzen')} className="flex gap-1">
+          {[{ id: 'all' as const, label: 'Alle' }, ...GROUPS].map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              aria-pressed={tab === g.id}
+              onClick={() => setTab(g.id)}
+              className={`rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${tab === g.id ? 'bg-ink text-[#0b0e14]' : 'text-muted hover:bg-white/10 hover:text-ink'}`}
+            >
+              {t(g.label)}
+            </button>
+          ))}
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <div className="relative w-[clamp(8rem,16vw,14rem)]">
+            <Search size={15} className="absolute top-3 left-3 text-muted" />
+            <input className="field pl-9!" aria-label={t('Instanzen durchsuchen')} placeholder={t('Suchen')} value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          <IconButton label={list ? t('Kacheln') : t('Liste')} className="rim size-10! bg-white/8" onClick={() => setList(!list)}>{list ? <LayoutGrid size={17} /> : <List size={17} />}</IconButton>
+          <Button variant="primary" onClick={() => openDialog({ type: 'profile', profile: null })}><Plus size={16} /> {t('Neue Instanz')}</Button>
+        </div>
+      </header>
+
+      {progress && <ProgressCard progress={progress} className="animate-rise mt-4" />}
+      <div data-scroll className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1">
+        {groups.map((g) => (
+          <section key={g.id} className="pt-4">
+            <h2 className="mb-2.5 text-sm font-semibold">{t(g.label)} <span className="ml-1.5 text-xs font-normal text-muted">{t(g.hint)}</span></h2>
+            <ul className={list ? 'flex flex-col gap-2' : 'grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3'}>
+              {g.items.map((p) => <Card key={p.id} profile={p} selected={p.id === active?.id} pinned={p.id === latest} list={list} />)}
+            </ul>
+          </section>
+        ))}
+        {!groups.length && <Empty>{needle ? t('Keine Instanz passt zu „{0}“.', query.trim()) : t('Hier ist noch nichts. Lege eine Instanz an oder lade ein Modpack unter Browse.')}</Empty>}
+      </div>
     </div>
   )
 }

@@ -1,6 +1,6 @@
 # Navira Launcher
 
-Schlichter Minecraft-Launcher für Windows (macOS und Linux sind vorbereitet, aber nicht getestet).
+Schlichter Minecraft-Launcher für Windows und Linux (Linux ist noch nicht getestet).
 Electron, React, TypeScript, Tailwind CSS.
 
 ## Loslegen
@@ -44,7 +44,6 @@ hochgeladen sind.
 | System | Dateien |
 | --- | --- |
 | Windows | Installer (`.exe`) |
-| macOS | `.dmg` und `.zip`, für Intel und Apple Silicon |
 | Linux | `.AppImage`, `.deb`, `.rpm`, `.pacman`, `.tar.gz` |
 
 - **Versionsnummer:** Die letzte Stelle zählt von selbst hoch, also 1.4.0, 1.4.1, 1.4.2. Für einen größeren Sprung die

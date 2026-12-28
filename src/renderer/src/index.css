@@ -64,7 +64,7 @@
 
 @utility rim { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
 
-/* Bildkarte einer Instanz; die gewählte bekommt einen Rahmen in der Akzentfarbe */
+/* Bildkarte einer Instanz; die gewählte bekommt unten eine Leiste in der Akzentfarbe */
 @utility card {
   position: relative;
   overflow: hidden;
@@ -76,7 +76,14 @@
   &:hover { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35); }
 }
 @utility card-active {
-  &, &:hover { box-shadow: 0 0 0 2px var(--color-accent-bright); }
+  &, &:hover { box-shadow: 0 0 0 1px rgb(91 147 255 / 0.55), 0 10px 30px -12px rgb(47 111 237 / 0.7); }
+  &::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 4px;
+    background: var(--color-accent-bright);
+  }
 }
 
 @utility field {

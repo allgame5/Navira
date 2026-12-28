@@ -1,4 +1,4 @@
-name: Build Electron (Win, Mac, Linux)
+name: Build Electron (Windows, Linux)
 
 # Jeder Push auf main baut alle Installer und veröffentlicht sie als nächste Version
 on:
@@ -53,10 +53,6 @@ jobs:
           - os: windows-latest
             name: windows
             args: --win nsis
-          - os: macos-latest
-            name: macos
-            # zip wird für Auto-Updates auf macOS gebraucht
-            args: --mac dmg zip --x64 --arm64 -c.mac.artifactName='Navira-Launcher-${version}-${arch}.${ext}'
 
     steps:
       - uses: actions/checkout@v7
@@ -114,8 +110,6 @@ jobs:
             release/*.pacman
             release/*.tar.gz
             release/*.exe
-            release/*.dmg
-            release/*.zip
             release/*.blockmap
             release/*.yml
             !release/builder-debug.yml
@@ -123,7 +117,7 @@ jobs:
           retention-days: 7
 
   # Erstellt aus allen Installern das Release v<Version>. Launcher bieten es danach als Update an.
-  # Läuft nur, wenn alle drei Builds geklappt haben. Auf anderen Branches als main bleibt es ein Entwurf.
+  # Läuft nur, wenn alle Builds geklappt haben. Auf anderen Branches als main bleibt es ein Entwurf.
   release:
     name: Release veröffentlichen
     needs: [version, build]
@@ -148,7 +142,7 @@ jobs:
       - name: Dateien prüfen
         run: |
           cd "$FILES"
-          for file in "Navira-Launcher-Setup-$VERSION.exe" "Navira-Launcher-$VERSION-amd64.deb" latest.yml latest-mac.yml latest-linux.yml; do
+          for file in "Navira-Launcher-Setup-$VERSION.exe" "Navira-Launcher-$VERSION-amd64.deb" latest.yml latest-linux.yml; do
             [ -f "$file" ] || { echo "::error::$file fehlt"; exit 1; }
           done
           # Jede Datei, die der Updater laden würde, muss da sein und zur Prüfsumme passen
@@ -187,7 +181,7 @@ jobs:
   installers:
     name: Im Branch installers ablegen
     needs: [version, build]
-    # Läuft auch, wenn einzelne Builds fehlschlagen oder abgebrochen werden (z. B. macOS)
+    # Läuft auch, wenn einzelne Builds fehlschlagen oder abgebrochen werden
     if: ${{ always() && github.event_name == 'workflow_dispatch' && needs.version.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -229,7 +223,7 @@ jobs:
             echo "::error::Kein einziger Build war erfolgreich, es gibt nichts abzulegen"
             exit 1
           fi
-          for entry in Windows:exe macOS:dmg Linux:AppImage; do
+          for entry in Windows:exe Linux:AppImage; do
             if ! ls "$NEW"/*."${entry#*:}" >/dev/null 2>&1; then
               echo "::warning::${entry%%:*} fehlt in diesem Lauf"
             fi
@@ -252,7 +246,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git lfs install --local
-          for ext in exe dmg zip AppImage deb rpm pacman tar.gz blockmap; do
+          for ext in exe AppImage deb rpm pacman tar.gz blockmap; do
             git lfs track "installers/**/*.$ext"
           done
           git add .gitattributes

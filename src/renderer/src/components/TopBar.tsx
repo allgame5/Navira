@@ -5,7 +5,7 @@ import { api, attempt, hideSocials, openDialog, setView, showSocials, useStore, 
 import { formatDateTime } from '../format.ts'
 import { Logo } from './Logo.tsx'
 import { NoticeIcon } from './Toasts.tsx'
-import { Avatar, IconButton, Pill } from './ui.tsx'
+import { Avatar, IconButton } from './ui.tsx'
 import { WindowControls } from './WindowControls.tsx'
 import { t } from '../../../shared/i18n.ts'
 
@@ -141,26 +141,25 @@ function AccountMenu() {
 export function TopBar() {
   const view = useStore((s) => s.view)
   return (
-    <header className="drag relative z-30 grid h-18 shrink-0 grid-cols-[1fr_auto_1fr] items-center pr-5 pl-9">
+    <header className="drag relative z-30 flex h-18 shrink-0 items-center pr-5 pl-9">
       <div className="flex items-center gap-2.5 pl-1">
         <Logo />
         <span className="text-lg font-bold tracking-tight">{APP_NAME}</span>
       </div>
-      <nav className="no-drag relative flex gap-2">
-        <Pill value={view} />
+      <nav className="no-drag ml-[clamp(1rem,3vw,3.5rem)] flex gap-1">
         {TABS.map((tab) => (
           <button
             key={tab.view}
             type="button"
             aria-current={view === tab.view ? 'page' : undefined}
             onClick={() => setView(tab.view)}
-            className={`relative rounded-lg px-4 py-2 text-[15px] font-medium transition-colors ${view === tab.view ? 'text-ink' : 'text-muted hover:text-ink'}`}
+            className={`relative px-3 py-2 text-[15px] font-semibold transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent-bright after:transition-transform after:duration-300 ${view === tab.view ? 'text-ink' : 'text-muted after:scale-x-0 hover:text-ink'}`}
           >
             {t(tab.label)}
           </button>
         ))}
       </nav>
-      <div className="flex items-center justify-end gap-1">
+      <div className="ml-auto flex items-center gap-1">
         <div className="no-drag flex items-center gap-1">
           <SocialsButton />
           <Notifications />

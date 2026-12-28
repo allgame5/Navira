@@ -1,9 +1,10 @@
 name: Build Electron (Win, Mac, Linux)
 
+# Jeder Push auf main baut alle Installer und veröffentlicht sie als nächste Version
 on:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - main
   workflow_dispatch:
 
 # Standardmäßig nur lesen, Schreibrechte bekommen nur die Jobs für Release und Ablage
@@ -11,7 +12,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  # Immer nur ein Lauf, damit zwei Pushes nie dieselbe Versionsnummer bekommen
+  group: release
   cancel-in-progress: false
 
 jobs:
@@ -21,18 +23,20 @@ jobs:
     timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
+      notes: ${{ steps.version.outputs.notes }}
     steps:
+      # Mit allen Tags und Commits, daraus ergeben sich Version und Changelog
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
-      - name: Version lesen und mit Tag vergleichen
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Nächste Version und Changelog
         id: version
-        run: |
-          VERSION="$(node -p "require('./package.json').version")"
-          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME passt nicht zur package.json-Version $VERSION"
-            exit 1
-          fi
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+        run: node scripts/next-version.mjs
 
   build:
     name: Build (${{ matrix.name }})
@@ -45,7 +49,7 @@ jobs:
         include:
           - os: ubuntu-latest
             name: linux
-            args: --linux AppImage deb rpm -c.linux.artifactName='Navira-Launcher-${version}-${arch}.${ext}' -c.linux.maintainer='CodeflashEU <support@codeflash.eu>'
+            args: --linux AppImage deb rpm pacman tar.gz -c.linux.artifactName='Navira-Launcher-${version}-${arch}.${ext}' -c.linux.maintainer='CodeflashEU <support@codeflash.eu>'
           - os: windows-latest
             name: windows
             args: --win nsis
@@ -59,10 +63,28 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - run: npm ci
+
+      - name: Version und Changelog eintragen
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          NOTES: ${{ needs.version.outputs.notes }}
+        run: |
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          printf '%s\n' "$NOTES" > build/release-notes.md
+
+      - name: Tests
+        if: matrix.name == 'linux'
+        run: npm test
+
+      # bsdtar für das pacman-Paket
+      - name: Paketwerkzeuge installieren
+        if: matrix.name == 'linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq libarchive-tools
 
       - name: Pflichtdateien prüfen
         shell: bash
@@ -89,6 +111,8 @@ jobs:
             release/*.AppImage
             release/*.deb
             release/*.rpm
+            release/*.pacman
+            release/*.tar.gz
             release/*.exe
             release/*.dmg
             release/*.zip
@@ -107,38 +131,24 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
-    concurrency:
-      group: release
-      cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.version.outputs.version }}
       TAG: v${{ needs.version.outputs.version }}
+      NOTES: ${{ needs.version.outputs.notes }}
       FILES: ${{ github.workspace }}/dist
     steps:
       - uses: actions/checkout@v7
 
-      # Veröffentlichte Dateien werden nie ausgetauscht, sonst passen laufende Downloads nicht mehr zur Prüfsumme
-      - name: Prüfen, ob es die Version schon gibt
-        id: state
-        run: |
-          STATE="$(gh release list --limit 100 --json tagName,isDraft --jq ".[] | select(.tagName == \"$TAG\") | if .isDraft then \"draft\" else \"published\" end")"
-          echo "state=${STATE:-new}" >> "$GITHUB_OUTPUT"
-          if [ "$STATE" = "published" ]; then
-            echo "::warning::$TAG ist schon veröffentlicht. Für ein neues Release zuerst die Version in der package.json erhöhen."
-          fi
-
       - uses: actions/download-artifact@v8
-        if: steps.state.outputs.state != 'published'
         with:
           path: dist
           merge-multiple: true
 
       - name: Dateien prüfen
-        if: steps.state.outputs.state != 'published'
         run: |
           cd "$FILES"
-          for file in "Navira-Launcher-Setup-$VERSION.exe" latest.yml latest-mac.yml latest-linux.yml; do
+          for file in "Navira-Launcher-Setup-$VERSION.exe" "Navira-Launcher-$VERSION-amd64.deb" latest.yml latest-mac.yml latest-linux.yml; do
             [ -f "$file" ] || { echo "::error::$file fehlt"; exit 1; }
           done
           # Jede Datei, die der Updater laden würde, muss da sein und zur Prüfsumme passen
@@ -153,31 +163,32 @@ jobs:
 
       # Erst ein Entwurf: Launcher sollen nie ein halb hochgeladenes Update finden
       - name: Entwurf füllen
-        if: steps.state.outputs.state != 'published'
         run: |
-          if [ "${{ steps.state.outputs.state }}" = "new" ]; then
-            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$VERSION" --notes-file build/release-notes.md
-          else
-            gh release edit "$TAG" --target "$GITHUB_SHA"
+          printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
+          # Reste eines abgebrochenen Laufs ersetzen
+          if [ "$(gh release list --limit 100 --json tagName,isDraft --jq "any(.[]; .isDraft and .tagName == \"$TAG\")")" = "true" ]; then
+            gh release delete "$TAG" --yes
           fi
-          gh release upload "$TAG" "$FILES"/* --clobber
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release upload "$TAG" "$FILES"/*
           (cd "$FILES" && stat -c '%n %s' -- *) | sort > "$RUNNER_TEMP/local"
           gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"' | sort > "$RUNNER_TEMP/remote"
           diff "$RUNNER_TEMP/local" "$RUNNER_TEMP/remote" || { echo "::error::Das Release ist nicht vollständig"; exit 1; }
 
       - name: Veröffentlichen
-        if: steps.state.outputs.state != 'published' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
+        if: github.ref == 'refs/heads/main'
         run: |
           gh release edit "$TAG" --draft=false --latest
           echo "Veröffentlicht: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
 
   # Legt die Dateien im getrennten Branch "installers" unter installers/<version>/ ab.
   # main und die Builds bleiben davon unberührt.
+  # Nur bei manuellem Start: Jede Version belegt rund 1 GB Git-LFS-Speicher, die Dateien stehen auch im Release.
   installers:
     name: Im Branch installers ablegen
     needs: [version, build]
     # Läuft auch, wenn einzelne Builds fehlschlagen oder abgebrochen werden (z. B. macOS)
-    if: ${{ always() && needs.version.result == 'success' }}
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && needs.version.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -241,7 +252,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git lfs install --local
-          for ext in exe dmg zip AppImage deb rpm blockmap; do
+          for ext in exe dmg zip AppImage deb rpm pacman tar.gz blockmap; do
             git lfs track "installers/**/*.$ext"
           done
           git add .gitattributes

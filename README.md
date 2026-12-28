@@ -18,7 +18,7 @@ npm run dev
 | `npm test` | Tests |
 | `npm run dist` | Windows-Installer nach `release/` bauen |
 | `npm run dist:dir` | Nur die entpackte `.exe`, schneller zum Ausprobieren |
-| `npm run release` | Bauen und als GitHub-Release veröffentlichen |
+| `npm run release` | Notlösung ohne Action: nur den Windows-Installer vom eigenen PC veröffentlichen |
 | `npm run icon` | App-Icon aus dem Logo erzeugen |
 
 ## Microsoft-Login
@@ -37,31 +37,26 @@ Während der Anmeldung muss Port 3000 frei sein.
 
 Der Launcher sucht beim Start und über Einstellungen → Updates nach neuen Releases auf GitHub.
 
-**Für jede neue Version**
+**Jeder Push auf `main` veröffentlicht automatisch eine neue Version.** Die Action baut alle Installer und erstellt daraus
+das Release `v<Version>`. Öffentlich wird es erst, wenn Tests und alle Builds geklappt haben und alle Dateien
+hochgeladen sind.
 
-1. `build/release-notes.md` anpassen. Der Text erscheint im Launcher unter „Was ist neu“.
-2. Version erhöhen, zum Beispiel mit `npm version minor --no-git-tag-version`.
-3. Alles committen und mit `git push` hochladen.
-4. Auf GitHub unter **Actions → Build Electron → Run workflow** starten, Branch `main`.
+| System | Dateien |
+| --- | --- |
+| Windows | Installer (`.exe`) |
+| macOS | `.dmg` und `.zip`, für Intel und Apple Silicon |
+| Linux | `.AppImage`, `.deb`, `.rpm`, `.pacman`, `.tar.gz` |
 
-Die Action baut Windows, macOS und Linux und veröffentlicht alles als Release `v<Version>`. Öffentlich wird es erst, wenn
-alle Builds geklappt haben und alle Dateien vollständig hochgeladen sind. Gibt es die Version schon, ändert die Action
-nichts und zeigt eine Warnung. Auf anderen Branches entsteht nur ein Entwurf. Ein gepushter Tag `v<Version>` startet
-dieselbe Action.
+- **Versionsnummer:** Die letzte Stelle zählt von selbst hoch, also 1.4.0, 1.4.1, 1.4.2. Für einen größeren Sprung die
+  Version in der `package.json` erhöhen, zum Beispiel auf 1.5.0.
+- **Changelog:** Im Launcher unter „Was ist neu“ erscheinen die Commit-Nachrichten seit dem letzten Release. Ist
+  `build/release-notes.md` seitdem geändert, erscheint stattdessen dieser Text.
+- **Push ohne Release:** `[skip ci]` in die Commit-Nachricht schreiben.
 
-Ohne Action geht es auch vom eigenen PC, dann aber nur mit dem Windows-Installer:
-
-```powershell
-npm run release
-```
-
-Den Zugang dafür liefert die GitHub CLI (einmalig `gh auth login`) oder ein Token in der Umgebungsvariable `GH_TOKEN`.
 Das Repository steht in der `package.json` unter `repository` und muss öffentlich sein.
 
 Nur Installationen, die schon mit eingetragenem Repository gebaut wurden, finden Updates. Ohne Release oder ohne
 Internet startet der Launcher normal.
-
-Das Token gehört nicht ins Projekt und wird nicht in die App eingebaut.
 
 ## Navira-Instanzen veröffentlichen
 

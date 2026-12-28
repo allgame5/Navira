@@ -6,7 +6,7 @@ on:
       - 'v*'
   workflow_dispatch:
 
-# Standardmäßig nur lesen, Schreibrechte bekommt nur der Ablage-Job
+# Standardmäßig nur lesen, Schreibrechte bekommen nur die Jobs für Release und Ablage
 permissions:
   contents: read
 
@@ -98,8 +98,81 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Erstellt aus allen Installern das Release v<Version>. Launcher bieten es danach als Update an.
+  # Läuft nur, wenn alle drei Builds geklappt haben. Auf anderen Branches als main bleibt es ein Entwurf.
+  release:
+    name: Release veröffentlichen
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+      TAG: v${{ needs.version.outputs.version }}
+      FILES: ${{ github.workspace }}/dist
+    steps:
+      - uses: actions/checkout@v7
+
+      # Veröffentlichte Dateien werden nie ausgetauscht, sonst passen laufende Downloads nicht mehr zur Prüfsumme
+      - name: Prüfen, ob es die Version schon gibt
+        id: state
+        run: |
+          STATE="$(gh release list --limit 100 --json tagName,isDraft --jq ".[] | select(.tagName == \"$TAG\") | if .isDraft then \"draft\" else \"published\" end")"
+          echo "state=${STATE:-new}" >> "$GITHUB_OUTPUT"
+          if [ "$STATE" = "published" ]; then
+            echo "::warning::$TAG ist schon veröffentlicht. Für ein neues Release zuerst die Version in der package.json erhöhen."
+          fi
+
+      - uses: actions/download-artifact@v8
+        if: steps.state.outputs.state != 'published'
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Dateien prüfen
+        if: steps.state.outputs.state != 'published'
+        run: |
+          cd "$FILES"
+          for file in "Navira-Launcher-Setup-$VERSION.exe" latest.yml latest-mac.yml latest-linux.yml; do
+            [ -f "$file" ] || { echo "::error::$file fehlt"; exit 1; }
+          done
+          # Jede Datei, die der Updater laden würde, muss da sein und zur Prüfsumme passen
+          for yml in latest*.yml; do
+            awk '$1 == "-" && $2 == "url:" { url = $3 } $1 == "sha512:" && url { print url, $2; url = "" }' "$yml" > "$RUNNER_TEMP/sums"
+            [ -s "$RUNNER_TEMP/sums" ] || { echo "::error::$yml nennt keine Dateien"; exit 1; }
+            while read -r url sum; do
+              [ "$(openssl dgst -sha512 -binary "$url" | base64 -w0)" = "$sum" ] || { echo "::error::$url passt nicht zu $yml"; exit 1; }
+              echo "OK $url"
+            done < "$RUNNER_TEMP/sums"
+          done
+
+      # Erst ein Entwurf: Launcher sollen nie ein halb hochgeladenes Update finden
+      - name: Entwurf füllen
+        if: steps.state.outputs.state != 'published'
+        run: |
+          if [ "${{ steps.state.outputs.state }}" = "new" ]; then
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$VERSION" --notes-file build/release-notes.md
+          else
+            gh release edit "$TAG" --target "$GITHUB_SHA"
+          fi
+          gh release upload "$TAG" "$FILES"/* --clobber
+          (cd "$FILES" && stat -c '%n %s' -- *) | sort > "$RUNNER_TEMP/local"
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"' | sort > "$RUNNER_TEMP/remote"
+          diff "$RUNNER_TEMP/local" "$RUNNER_TEMP/remote" || { echo "::error::Das Release ist nicht vollständig"; exit 1; }
+
+      - name: Veröffentlichen
+        if: steps.state.outputs.state != 'published' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
+        run: |
+          gh release edit "$TAG" --draft=false --latest
+          echo "Veröffentlicht: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
+
   # Legt die Dateien im getrennten Branch "installers" unter installers/<version>/ ab.
-  # main und die Builds bleiben davon unberührt. Es wird KEIN Release erstellt.
+  # main und die Builds bleiben davon unberührt.
   installers:
     name: Im Branch installers ablegen
     needs: [version, build]

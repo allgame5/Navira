@@ -42,17 +42,24 @@ Der Launcher sucht beim Start und über Einstellungen → Updates nach neuen Rel
 1. `build/release-notes.md` anpassen. Der Text erscheint im Launcher unter „Was ist neu“.
 2. Version erhöhen, zum Beispiel mit `npm version minor --no-git-tag-version`.
 3. Alles committen und mit `git push` hochladen.
-4. Veröffentlichen:
+4. Auf GitHub unter **Actions → Build Electron → Run workflow** starten, Branch `main`.
 
-   ```powershell
-   npm run release
-   ```
+Die Action baut Windows, macOS und Linux und veröffentlicht alles als Release `v<Version>`. Öffentlich wird es erst, wenn
+alle Builds geklappt haben und alle Dateien vollständig hochgeladen sind. Gibt es die Version schon, ändert die Action
+nichts und zeigt eine Warnung. Auf anderen Branches entsteht nur ein Entwurf. Ein gepushter Tag `v<Version>` startet
+dieselbe Action.
 
-Den Zugang liefert die GitHub CLI (einmalig `gh auth login`) oder ein Token in der Umgebungsvariable `GH_TOKEN`.
+Ohne Action geht es auch vom eigenen PC, dann aber nur mit dem Windows-Installer:
+
+```powershell
+npm run release
+```
+
+Den Zugang dafür liefert die GitHub CLI (einmalig `gh auth login`) oder ein Token in der Umgebungsvariable `GH_TOKEN`.
 Das Repository steht in der `package.json` unter `repository` und muss öffentlich sein.
 
-Das lädt Installer, Blockmap und `latest.yml` in ein Release namens `v<Version>`. Nur Installationen, die schon mit
-eingetragenem Repository gebaut wurden, finden Updates. Ohne Release oder ohne Internet startet der Launcher normal.
+Nur Installationen, die schon mit eingetragenem Repository gebaut wurden, finden Updates. Ohne Release oder ohne
+Internet startet der Launcher normal.
 
 Das Token gehört nicht ins Projekt und wird nicht in die App eingebaut.
 

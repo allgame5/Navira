@@ -2,8 +2,8 @@ import { flushSync } from 'react-dom'
 import { create } from 'zustand'
 import type {
   Account, GameState, SocialsState, LogLine, LoginPhase, McVersion, Notice, Profile, Progress, Settings, SystemInfo, UpdateState
-} from '../../shared/types.ts'import { setLanguage, t } from '../../shared/i18n.ts'
-
+} from '../../shared/types.ts'
+import { setLanguage, t } from '../../shared/i18n.ts'
 
 export type View = 'home' | 'instances' | 'versions' | 'browse' | 'stats' | 'settings'
 export type Dialog = { type: 'profile'; profile: Profile | null; mcVersion?: string } | { type: 'login' } | null
@@ -19,6 +19,8 @@ interface State {
   settings: Settings | null
   system: SystemInfo | null
   accounts: Account[]
+  /** Ohne Anmeldung unterwegs. Gilt bis zum Beenden, Spielen geht nur mit Konto. */
+  guest: boolean
   loginPhase: LoginPhase
   update: UpdateState | null
   dismissedUpdate: string | null
@@ -45,6 +47,7 @@ export const useStore = create<State>(() => ({
   settings: null,
   system: null,
   accounts: [],
+  guest: false,
   loginPhase: 'browser',
   update: null,
   dismissedUpdate: null,
@@ -154,11 +157,18 @@ export const selectProfile = (id: string): Promise<void> => {
   return saveSettings({ activeProfileId: id })
 }
 
-export const launchProfile = (profile: Profile): Promise<boolean> =>
-  attempt(t('{0} startet nicht', profile.name), () => api.launch(profile.id))
+/** Ohne Anmeldung öffnet sich statt des Spiels die Anmeldung. */
+export async function launchProfile(profile: Profile): Promise<boolean> {
+  if (!isSignedIn(useStore.getState().accounts)) {
+    openDialog({ type: 'login' })
+    return false
+  }
+  return attempt(t('{0} startet nicht', profile.name), () => api.launch(profile.id))
+}
 
 /** Angemeldet heißt: ein aktiver Account, dessen Anmeldung nicht abgelaufen ist. */
-export const useSignedIn = (): boolean => useStore((s) => s.accounts.some((a) => a.active && !a.loginError))
+const isSignedIn = (accounts: Account[]): boolean => accounts.some((a) => a.active && !a.loginError)
+export const useSignedIn = (): boolean => useStore((s) => isSignedIn(s.accounts))
 
 export async function init(): Promise<void> {
   on('progress', (progress) => set({ progress }))
@@ -170,7 +180,7 @@ export async function init(): Promise<void> {
   on('notice', pushNotice)
   on('accounts', (accounts) =>
     // Nach dem Abmelden beginnt die nächste Sitzung wieder auf der Startseite.
-    set(accounts.some((a) => a.active && !a.loginError) ? { accounts } : { accounts, view: 'home', dialog: null, socialsOpen: false, socialsFriend: null })
+    set((s) => isSignedIn(accounts) ? { accounts, guest: false } : s.guest ? { accounts } : { accounts, view: 'home', dialog: null, socialsOpen: false, socialsFriend: null })
   )
   on('loginPhase', (loginPhase) => set({ loginPhase }))
   on('update', (update) => set({ update }))

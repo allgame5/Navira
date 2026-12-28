@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Bell, Check, LogOut, MessageCircle, Plus, Settings as Gear } from 'lucide-react'
 import { APP_NAME } from '../../../shared/brand.ts'
-import { api, attempt, hideSocials, openDialog, setView, showSocials, useStore, type View } from '../store.ts'
+import { api, attempt, hideSocials, openDialog, setView, showSocials, useSignedIn, useStore, type View } from '../store.ts'
 import { formatDateTime } from '../format.ts'
 import { Logo } from './Logo.tsx'
 import { NoticeIcon } from './Toasts.tsx'
-import { Avatar, IconButton } from './ui.tsx'
+import { Avatar, Button, IconButton } from './ui.tsx'
 import { WindowControls } from './WindowControls.tsx'
 import { t } from '../../../shared/i18n.ts'
 
@@ -48,7 +48,8 @@ function SocialsButton() {
   const enabled = useStore((s) => s.settings?.socials ?? false)
   const unread = useStore((s) => (s.socials?.friends ?? []).reduce((n, f) => n + f.unread, 0) + (s.socials?.incoming.length ?? 0))
   const open = useStore((s) => s.socialsOpen)
-  if (!enabled) return null
+  const signedIn = useSignedIn()
+  if (!enabled || !signedIn) return null
   return (
     <IconButton aria-expanded={open} label={unread ? t('NaviraSocials, {0} neu', unread) : 'NaviraSocials'} className="relative" onClick={() => (open ? hideSocials() : showSocials())}>
       <MessageCircle size={18} />
@@ -101,7 +102,8 @@ const MENU_ITEM = 'flex w-full items-center gap-3 rounded-xl p-2.5 text-left tex
 function AccountMenu() {
   const accounts = useStore((s) => s.accounts)
   const active = accounts.find((a) => a.active)
-  if (!active) return null
+  const signedIn = useSignedIn()
+  if (!active || !signedIn) return <Button variant="primary" className="mx-1 px-3.5! py-2!" onClick={() => openDialog({ type: 'login' })}>{t('Anmelden')}</Button>
   return (
     <Popover
       button={(toggle, open) => (

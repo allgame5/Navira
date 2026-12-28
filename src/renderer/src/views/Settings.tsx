@@ -4,8 +4,8 @@ import { APP_NAME } from '../../../shared/brand.ts'
 import type { JavaInstall, Settings, UpdateState } from '../../../shared/types.ts'
 import { Avatar, Button, Field, Page, Segmented, Toggle } from '../components/ui.tsx'
 import { RamSlider } from '../components/ProfileDialog.tsx'
-import { api, attempt, openDialog, saveSettings, setView, useStore } from '../store.ts'import { t } from '../../../shared/i18n.ts'
-
+import { api, attempt, openDialog, saveSettings, setView, useStore } from '../store.ts'
+import { t } from '../../../shared/i18n.ts'
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="glass space-y-5 rounded-2xl p-6">
@@ -81,7 +81,7 @@ export function SettingsView() {
                   <Button onClick={() => attempt(t('Abmelden fehlgeschlagen'), () => api.removeAccount(a.uuid))}>{t('Abmelden')}</Button>
                 </div>
               ))}
-              <Button onClick={() => openDialog({ type: 'login' })}>{t('Weiteren Account hinzufügen')}</Button>
+              <Button onClick={() => openDialog({ type: 'login' })}>{accounts.length ? t('Weiteren Account hinzufügen') : t('Anmelden')}</Button>
               <Field label={t('Microsoft-Client-ID')} hint={system.builtInClientId ? t('Leer lassen, um die mitgelieferte ID zu nutzen.') : t('ID deiner App-Registrierung bei Microsoft. Die Schritte stehen im README.')}>
                 <input className="field font-mono" spellCheck={false} value={draft.msClientId} placeholder="00000000-0000-0000-0000-000000000000" onChange={(e) => edit({ msClientId: e.target.value })} onBlur={commit('msClientId')} />
               </Field>

@@ -43,6 +43,8 @@ export function App() {
   const dialog = useStore((s) => s.dialog)
   const profile = useActiveProfile()
   const signedIn = useSignedIn()
+  const guest = useStore((s) => s.guest)
+  const inside = signedIn || guest
   const profiles = useStore((s) => s.profiles)
   const language = useStore((s) => s.settings?.language)
   // Auf der Startseite steht nur, was dort auch gezeigt wird.
@@ -51,13 +53,13 @@ export function App() {
   const Current = VIEWS[view]
   return (
     <div key={language} className="relative isolate flex h-full flex-col">
-      <Backdrop src={imageUrl(shown?.image)} dimmed={!signedIn || view !== 'home'} />
-      {ready && (signedIn ? (
+      <Backdrop src={imageUrl(shown?.image)} dimmed={!inside || view !== 'home'} />
+      {ready && (inside ? (
         <div key="app" className="animate-fade flex min-h-0 flex-1 flex-col">
           <TopBar />
           <UpdateBanner />
           <main key={view} style={{ viewTransitionName: 'page' }} className={`min-h-0 flex-1 ${view === 'home' || view === 'instances' ? '' : 'animate-fade'}`}><Current /></main>
-          <SocialsPanel />
+          {signedIn && <SocialsPanel />}
         </div>
       ) : (
         <div key="login" className="animate-fade min-h-0 flex-1"><Login /></div>

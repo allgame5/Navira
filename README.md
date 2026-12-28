@@ -33,6 +33,9 @@ ist nicht nötig. In der Azure-App-Registrierung muss Folgendes eingestellt sein
 
 Während der Anmeldung muss Port 3000 frei sein.
 
+Mit „Ohne Anmeldung fortfahren“ lässt sich der Launcher auch ohne Konto öffnen. Instanzen und Mods gehen dann ganz normal,
+beim Start von Minecraft fragt er nach der Anmeldung.
+
 ## Updates ausliefern
 
 Der Launcher sucht beim Start und über Einstellungen → Updates nach neuen Releases auf GitHub.

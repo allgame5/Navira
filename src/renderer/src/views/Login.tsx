@@ -4,10 +4,10 @@ import { LoginPanel } from '../components/LoginPanel.tsx'
 import { UpdateBanner } from '../components/UpdateBanner.tsx'
 import { WindowControls } from '../components/WindowControls.tsx'
 import { Avatar } from '../components/ui.tsx'
-import { api, attempt, useStore } from '../store.ts'import { t } from '../../../shared/i18n.ts'
+import { api, attempt, useStore } from '../store.ts'
+import { t } from '../../../shared/i18n.ts'
 
-
-/** Pflicht-Anmeldung: Ohne gültiges Microsoft-Konto ist nur diese Ansicht erreichbar. */
+/** Erscheint ohne gültiges Microsoft-Konto. Überspringen geht, Minecraft startet dann aber nicht. */
 export function Login() {
   const accounts = useStore((s) => s.accounts)
   const expired = accounts.find((a) => a.active && a.loginError)
@@ -38,6 +38,10 @@ export function Login() {
             </div>
           )}
           <LoginPanel initialError={expired?.loginError} />
+          <button type="button" onClick={() => useStore.setState({ guest: true })} className="mt-4 rounded-lg px-3 py-2 text-sm font-semibold text-muted transition hover:bg-white/8 hover:text-ink">
+            {t('Ohne Anmeldung fortfahren')}
+          </button>
+          <p className="mt-1 text-xs text-muted">{t('Zum Spielen brauchst du ein Microsoft-Konto mit Minecraft.')}</p>
         </section>
       </main>
     </div>

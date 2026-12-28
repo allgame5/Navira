@@ -29,7 +29,7 @@ export function Console() {
   useEffect(() => setFollow(true), [filter, query])
 
   return (
-    <div className="glass flex min-h-0 flex-1 flex-col rounded-3xl p-4">
+    <div className="glass flex min-h-0 flex-1 flex-col rounded-2xl p-4">
       <div className="mb-3 flex items-center gap-3">
         <Segmented value={filter} onChange={setFilter} options={[{ value: 'all', label: t('Alle') }, { value: 'warn', label: t('Ab Warnung') }, { value: 'error', label: t('Nur Fehler') }]} />
         <div className="relative flex-1">

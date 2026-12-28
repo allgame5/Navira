@@ -14,7 +14,7 @@ const LABELS: Record<ContentType, string> = {
 function ProjectIcon({ url }: { url: string | null }) {
   const [broken, setBroken] = useState(false)
   return (
-    <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-[1.1rem] bg-white/8 text-muted">
+    <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-white/8 text-muted">
       {url && !broken ? <img src={url} alt="" loading="lazy" className="size-full object-cover" onError={() => setBroken(true)} /> : <Package size={22} />}
     </span>
   )
@@ -146,7 +146,7 @@ export function Browse() {
       {hint && <p className="mb-3 px-2 text-sm text-muted">{hint}</p>}
       {progress && <ProgressCard progress={progress} className="animate-rise mb-4" />}
 
-      <div className="glass min-h-0 flex-1 overflow-y-auto rounded-[2rem] p-2">
+      <div className="glass min-h-0 flex-1 overflow-y-auto rounded-2xl p-2">
         {!pack && !profile ? <Empty>{t('Lege zuerst eine Instanz an.')}</Empty> : noLoader && profile ? (
           <Empty>
             <div>
@@ -162,7 +162,7 @@ export function Browse() {
               {result.hits.map((hit) => {
                 const has = pack ? profiles.some((p) => p.pack?.projectId === hit.id) : installed.some((i) => i.projectId === hit.id)
                 return (
-                  <li key={hit.id} className="flex items-center gap-4 rounded-[1.55rem] p-3 transition-colors hover:bg-white/5">
+                  <li key={hit.id} className="flex items-center gap-4 rounded-xl p-3 transition-colors hover:bg-white/5">
                     <ProjectIcon url={hit.iconUrl} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-bold">{hit.title} <span className="text-sm font-normal text-muted">{t('von {0}', hit.author)}</span></p>
@@ -183,7 +183,7 @@ export function Browse() {
         ) : !installed.length ? <Empty>{t('In {0} ist hier noch nichts installiert.', profile!.name)}</Empty> : (
           <ul>
             {installed.map((item) => (
-              <li key={item.file} className="flex items-center gap-4 rounded-[1.55rem] py-2.5 pr-3 pl-4 transition-colors hover:bg-white/5">
+              <li key={item.file} className="flex items-center gap-4 rounded-xl py-2.5 pr-3 pl-4 transition-colors hover:bg-white/5">
                 <div className="min-w-0 flex-1">
                   <p className={`truncate font-bold ${item.enabled ? '' : 'text-muted line-through'}`}>{item.title}</p>
                   <p className="truncate text-xs text-muted">{item.file} · {formatBytes(item.size)}</p>

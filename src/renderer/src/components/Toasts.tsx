@@ -16,7 +16,7 @@ export function Toasts() {
   return (
     <div role="status" className="fixed right-5 bottom-5 z-50 flex w-88 flex-col gap-3">
       {toasts.map((toast) => (
-        <div key={toast.id} className="animate-rise flex gap-3 glass rounded-3xl bg-panel/85! p-4">
+        <div key={toast.id} className="animate-rise flex gap-3 glass rounded-2xl bg-panel/85! p-4">
           <NoticeIcon kind={toast.kind} />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold">{toast.title}</p>

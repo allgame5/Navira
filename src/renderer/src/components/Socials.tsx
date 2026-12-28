@@ -50,7 +50,7 @@ function Picture({ image }: { image: { id: string; key: string } }) {
     return () => { current = false }
   }, [image.id, image.key])
   if (error) return <p className="px-3 py-2 text-sm text-muted">{error}</p>
-  return src ? <img src={src} alt={t('Gesendetes Bild')} className="max-h-72 w-full rounded-[1.1rem] object-contain" /> : <div className="grid h-40 w-56 place-items-center text-sm text-muted">{t('Wird geladen …')}</div>
+  return src ? <img src={src} alt={t('Gesendetes Bild')} className="max-h-72 w-full rounded-lg object-contain" /> : <div className="grid h-40 w-56 place-items-center text-sm text-muted">{t('Wird geladen …')}</div>
 }
 
 const dayOf = (at: number): string => new Date(at).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })
@@ -59,7 +59,7 @@ const timeOf = (at: number): string => new Date(at).toLocaleTimeString(locale(),
 function Bubble({ message: m }: { message: SocialsMessage }) {
   return (
     <li className={`flex ${m.mine ? 'justify-end' : 'justify-start'}`}>
-      <div className={`max-w-[78%] rounded-[1.35rem] p-1 ${m.mine ? 'gloss bg-accent text-white' : 'rim bg-white/10'}`}>
+      <div className={`max-w-[78%] rounded-xl p-1 ${m.mine ? 'bg-accent text-white' : 'rim bg-white/10'}`}>
         {m.image && <Picture image={m.image} />}
         <p className="px-3 py-1.5 text-sm leading-relaxed break-words whitespace-pre-wrap select-text">
           {m.text}
@@ -139,7 +139,7 @@ function Composer({ friend }: { friend: SocialsFriend }) {
           <IconButton label={t('Bild entfernen')} className="absolute! -top-2 -right-2 size-7! bg-panel" onClick={() => setImage(null)}><X size={14} /></IconButton>
         </div>
       )}
-      <div className="flex items-end gap-1.5 rounded-[1.6rem] border border-white/10 bg-black/30 p-1.5">
+      <div className="flex items-end gap-1.5 rounded-xl border border-white/10 bg-black/30 p-1.5">
         <input ref={file} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
         <IconButton label={t('Bild anhängen')} onClick={() => file.current?.click()}><ImagePlus size={18} /></IconButton>
         <textarea
@@ -157,7 +157,7 @@ function Composer({ friend }: { friend: SocialsFriend }) {
           }}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submit() } }}
         />
-        <button type="submit" aria-label={t('Senden')} title={t('Senden')} disabled={sending || (!text.trim() && !image)} className="gloss grid size-9 shrink-0 place-items-center rounded-full bg-accent text-white transition hover:bg-[#3d7dfa] disabled:opacity-40"><SendHorizontal size={16} /></button>
+        <button type="submit" aria-label={t('Senden')} title={t('Senden')} disabled={sending || (!text.trim() && !image)} className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-white transition hover:bg-[#3d7dfa] disabled:opacity-40"><SendHorizontal size={16} /></button>
       </div>
     </form>
   )
@@ -167,7 +167,7 @@ function KeyWarning({ friend }: { friend: SocialsFriend }) {
   const [code, setCode] = useState('')
   useEffect(() => void api.socialsCode(friend.id).then(setCode, () => {}), [friend.id])
   return (
-    <div className="m-3 rounded-3xl bg-warn/10 p-4 text-sm leading-relaxed">
+    <div className="m-3 rounded-2xl bg-warn/10 p-4 text-sm leading-relaxed">
       <p className="flex gap-2 font-bold text-warn"><ShieldAlert size={18} className="shrink-0" /> {t('Der Schlüssel von {0} hat sich geändert', friend.name)}</p>
       <p className="mt-1 text-ink/85">{t('Das passiert zum Beispiel nach einem PC-Wechsel. Frag am besten kurz nach und vergleicht diesen Code:')}</p>
       <p className="my-2 font-bold tracking-wide tabular-nums select-text">{code}</p>
@@ -239,7 +239,7 @@ function FriendList({ socials, selected }: { socials: SocialsState; selected: st
         <ul className="flex flex-col gap-0.5">
           {socials.friends.map((f) => (
             <li key={f.id}>
-              <button type="button" aria-pressed={f.id === selected} onClick={() => showSocials(f.id)} className={`flex w-full items-center gap-3 rounded-[1.35rem] p-2 text-left transition-colors ${f.id === selected ? 'pill' : 'hover:bg-white/7'}`}>
+              <button type="button" aria-pressed={f.id === selected} onClick={() => showSocials(f.id)} className={`flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors ${f.id === selected ? 'pill' : 'hover:bg-white/7'}`}>
                 <span className="relative">
                   <Head id={f.id} name={f.name} />
                   {f.online && <span className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-panel bg-ok" />}
@@ -320,7 +320,7 @@ export function SocialsPanel() {
         aria-label="NaviraSocials"
         tabIndex={-1}
         inert={!open}
-        className={`glass fixed top-20 bottom-4 left-4 z-20 flex w-[min(47rem,calc(100vw-2rem))] overflow-hidden rounded-[2rem] bg-panel/95! outline-none transition-[translate] duration-400 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${open ? '' : '-translate-x-[calc(100%+2rem)]'}`}
+        className={`glass fixed top-18 bottom-4 left-4 z-20 flex w-[min(47rem,calc(100vw-2rem))] overflow-hidden rounded-2xl bg-panel/95! outline-none transition-[translate] duration-400 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${open ? '' : '-translate-x-[calc(100%+2rem)]'}`}
       >
         {/* Bekannte Freunde und Verläufe bleiben sichtbar, wenn die Verbindung kurz abreißt. */}
         {socials.status === 'ready' || (socials.friends.length > 0 && socials.status !== 'outdated') ? (

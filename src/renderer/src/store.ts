@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import { create } from 'zustand'
 import type {
   Account, GameState, SocialsState, LogLine, LoginPhase, McVersion, Notice, Profile, Progress, Settings, SystemInfo, UpdateState
@@ -65,7 +66,22 @@ const set = useStore.setState
 const { api, on } = window.navira
 export { api }
 
-export const setView = (view: View): void => set({ view })
+let activeTransition: ViewTransition | null = null
+
+/** Zwischen Startseite und Instanzen gleitet die Seite nach oben oder unten, sonst wird überblendet. */
+export function setView(view: View): void {
+  const from = useStore.getState().view
+  const slide = from === 'home' && view === 'instances' ? 'up' : from === 'instances' && view === 'home' ? 'down' : null
+  if (!slide || matchMedia('(prefers-reduced-motion: reduce)').matches) return set({ view })
+  document.documentElement.dataset.slide = slide
+  const transition = (activeTransition = document.startViewTransition(() => flushSync(() => set({ view }))))
+  // Ein übersprungener Übergang ist kein Fehler, die Ansicht wechselt trotzdem.
+  transition.ready.catch(() => {})
+  void transition.finished.finally(() => {
+    // Bei schnellen Klicks läuft schon der nächste Übergang und braucht seine Richtung noch.
+    if (activeTransition === transition) delete document.documentElement.dataset.slide
+  })
+}
 export const openDialog = (dialog: Dialog): void => set({ dialog })
 
 export const dismissToast = (id: string): void => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }))

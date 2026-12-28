@@ -8,7 +8,7 @@ import { api, attempt, openDialog, saveSettings, setView, useStore } from '../st
 
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="glass space-y-5 rounded-3xl p-6">
+  <section className="glass space-y-5 rounded-2xl p-6">
     <h2 className="font-bold">{title}</h2>
     {children}
   </section>

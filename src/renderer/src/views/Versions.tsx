@@ -52,7 +52,7 @@ export function Versions() {
       }
     >
       {progress && <ProgressCard progress={progress} className="mb-4" />}
-      <div className="glass min-h-0 flex-1 overflow-y-auto rounded-3xl p-2">
+      <div className="glass min-h-0 flex-1 overflow-y-auto rounded-2xl p-2">
         {error && !versions.length ? (
           <Empty><div>{t('Versionsliste nicht geladen: {0}', error)}<br /><Button className="mt-4" onClick={() => loadVersions(true)}>{t('Erneut versuchen')}</Button></div></Empty>
         ) : !versions.length ? (

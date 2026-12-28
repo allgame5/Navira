@@ -6,7 +6,7 @@ import type { Account } from '../../../shared/types.ts'import { t } from '../..
 type Variant = 'primary' | 'soft' | 'danger'
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'gloss bg-accent text-white hover:bg-[#3d7dfa]',
+  primary: 'bg-accent text-white hover:bg-[#3d7dfa]',
   soft: 'rim bg-white/10 text-ink hover:bg-white/18',
   danger: 'bg-danger/12 text-danger hover:bg-danger/20'
 }
@@ -15,7 +15,7 @@ export function Button({ variant = 'soft', className = '', ...rest }: ButtonHTML
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center gap-2 rounded-full px-4.5 py-2.5 text-sm font-semibold whitespace-nowrap transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45 ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45 ${VARIANTS[variant]} ${className}`}
       {...rest}
     />
   )
@@ -27,7 +27,7 @@ export function IconButton({ label, className = '', ...rest }: ButtonHTMLAttribu
       type="button"
       aria-label={label}
       title={label}
-      className={`grid size-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-white/10 hover:text-ink disabled:pointer-events-none disabled:opacity-40 ${className}`}
+      className={`grid size-9 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-white/10 hover:text-ink disabled:pointer-events-none disabled:opacity-40 ${className}`}
       {...rest}
     />
   )
@@ -75,12 +75,12 @@ export function Pill({ value, className = '' }: { value: string; className?: str
     observer.observe(box)
     return () => observer.disconnect()
   })
-  return <span ref={ref} data-value={value} aria-hidden="true" className={`pill pointer-events-none absolute top-0 left-0 rounded-full transition-[transform,width,opacity] duration-500 ease-(--spring) ${className}`} />
+  return <span ref={ref} data-value={value} aria-hidden="true" className={`pill pointer-events-none absolute top-0 left-0 rounded-lg transition-[transform,width,opacity] duration-300 ease-out ${className}`} />
 }
 
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string; disabled?: boolean }[]; onChange: (v: T) => void }) {
   return (
-    <div role="group" className="relative inline-flex rounded-full bg-black/30 p-1">
+    <div role="group" className="relative inline-flex rounded-xl border border-white/8 bg-black/30 p-1">
       <Pill value={value} />
       {options.map((o) => (
         <button
@@ -89,7 +89,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
           aria-pressed={o.value === value}
           disabled={o.disabled && o.value !== value}
           onClick={() => onChange(o.value)}
-          className={`relative rounded-full px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors disabled:opacity-35 ${o.value === value ? 'text-ink' : 'text-muted hover:text-ink'}`}
+          className={`relative rounded-lg px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors disabled:opacity-35 ${o.value === value ? 'text-ink' : 'text-muted hover:text-ink'}`}
         >
           {o.label}
         </button>
@@ -111,7 +111,7 @@ export function Modal({ title, onClose, children, footer }: { title: string; onC
       onCancel={(e) => { e.preventDefault(); onClose() }}
       onMouseDown={(e) => e.target === ref.current && onClose()}
       tabIndex={-1}
-      className="animate-pop m-auto w-full outline-none max-w-2xl rounded-[2rem] glass bg-panel/85! text-ink backdrop:bg-black/60 backdrop:backdrop-blur-sm"
+      className="animate-pop m-auto w-full outline-none max-w-2xl rounded-2xl glass bg-panel/85! text-ink backdrop:bg-black/60 backdrop:backdrop-blur-sm"
     >
       <div className="flex max-h-[84vh] flex-col">
         <header className="flex items-center justify-between py-4 pr-4 pl-6">
@@ -144,9 +144,9 @@ export function Avatar({ account, size = 32 }: { account: Pick<Account, 'name' |
 
 export function Page({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
   return (
-    <div className="mx-auto flex h-full max-w-6xl flex-col px-8 pt-3 pb-7">
+    <div className="mx-auto flex h-full max-w-7xl flex-col px-8 pt-2 pb-6">
       <header className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-extrabold tracking-[-0.035em]">{title}</h1>
+        <h1 className="text-3xl font-semibold tracking-[-0.02em]">{title}</h1>
         <div className="flex flex-wrap items-center gap-3">{actions}</div>
       </header>
       {children}

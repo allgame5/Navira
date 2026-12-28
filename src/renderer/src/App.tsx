@@ -23,14 +23,14 @@ function Backdrop({ src, dimmed }: { src: string; dimmed: boolean }) {
   }, [src])
   return (
     <div className="absolute inset-0 -z-10 overflow-hidden">
-      <div className={`absolute inset-0 transition-[filter,scale] duration-500 ${dimmed ? 'scale-110 blur-2xl' : ''}`}>
+      <div className={`absolute inset-0 transition-[filter,scale] duration-500 ${dimmed ? 'scale-105 blur-md' : ''}`}>
         {layers.map((layer) => (
           <img key={layer} src={layer} alt="" className="animate-fade absolute inset-0 size-full object-cover" />
         ))}
       </div>
       <div className="absolute inset-0 bg-linear-to-r from-[#070a10]/90 via-[#070a10]/45 to-transparent" />
       <div className="absolute inset-0 bg-linear-to-t from-[#070a10]/90 via-transparent to-[#070a10]/55" />
-      <div className={`absolute inset-0 bg-base/70 transition-opacity duration-500 ${dimmed ? '' : 'opacity-0'}`} />
+      <div className={`absolute inset-0 bg-linear-to-b from-base/75 to-base/97 transition-opacity duration-500 ${dimmed ? '' : 'opacity-0'}`} />
     </div>
   )
 }
@@ -56,7 +56,7 @@ export function App() {
         <div key="app" className="animate-fade flex min-h-0 flex-1 flex-col">
           <TopBar />
           <UpdateBanner />
-          <main key={view} className="animate-fade min-h-0 flex-1"><Current /></main>
+          <main key={view} style={{ viewTransitionName: 'page' }} className={`min-h-0 flex-1 ${view === 'home' || view === 'instances' ? '' : 'animate-fade'}`}><Current /></main>
           <SocialsPanel />
         </div>
       ) : (

@@ -36,7 +36,7 @@ function Popover({ button, children }: { button: (toggle: () => void, open: bool
     <div ref={ref} className="relative">
       {button(() => setOpen(!open), open)}
       {open && (
-        <div className="animate-pop absolute top-13 right-0 z-40 w-80 rounded-3xl glass bg-panel/92! p-2">
+        <div className="animate-pop absolute top-13 right-0 z-40 w-80 rounded-2xl glass bg-panel/92! p-2">
           {children(() => setOpen(false))}
         </div>
       )}
@@ -141,12 +141,12 @@ function AccountMenu() {
 export function TopBar() {
   const view = useStore((s) => s.view)
   return (
-    <header className="drag glass relative z-30 mx-4 mt-3 mb-1 grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center rounded-full pr-2 pl-4">
+    <header className="drag relative z-30 grid h-18 shrink-0 grid-cols-[1fr_auto_1fr] items-center pr-5 pl-9">
       <div className="flex items-center gap-2.5 pl-1">
         <Logo />
-        <span className="text-[15px] font-extrabold tracking-tight">{APP_NAME}</span>
+        <span className="text-lg font-bold tracking-tight">{APP_NAME}</span>
       </div>
-      <nav className="no-drag relative flex">
+      <nav className="no-drag relative flex gap-2">
         <Pill value={view} />
         {TABS.map((tab) => (
           <button
@@ -154,7 +154,7 @@ export function TopBar() {
             type="button"
             aria-current={view === tab.view ? 'page' : undefined}
             onClick={() => setView(tab.view)}
-            className={`relative rounded-full px-4.5 py-2 text-sm font-semibold transition-colors ${view === tab.view ? 'text-ink' : 'text-muted hover:text-ink'}`}
+            className={`relative rounded-lg px-4 py-2 text-[15px] font-medium transition-colors ${view === tab.view ? 'text-ink' : 'text-muted hover:text-ink'}`}
           >
             {t(tab.label)}
           </button>

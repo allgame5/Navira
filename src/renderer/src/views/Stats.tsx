@@ -43,7 +43,7 @@ function PlayChart({ sessions }: { sessions: PlaySession[] }) {
   const [hover, setHover] = useState<number | null>(null)
   const max = niceMax(Math.max(...days.map((d) => d.minutes)))
   return (
-    <figure className="glass rounded-3xl p-6">
+    <figure className="glass rounded-2xl p-6">
       <figcaption className="mb-5 font-bold">{t('Spielzeit pro Tag, letzte {0} Tage', DAYS)}</figcaption>
       <div className="flex gap-3">
         <div className="flex h-44 w-14 flex-col justify-between text-right text-xs text-muted tabular-nums">
@@ -94,7 +94,7 @@ function Overview() {
 
   if (!sessions) return null
   if (!sessions.length) {
-    return <div className="glass flex-1 rounded-3xl"><Empty>{t('Nach deiner ersten Runde siehst du hier Spielzeit und letzte Sitzungen.')}</Empty></div>
+    return <div className="glass flex-1 rounded-2xl"><Empty>{t('Nach deiner ersten Runde siehst du hier Spielzeit und letzte Sitzungen.')}</Empty></div>
   }
   const total = sessions.reduce((sum, s) => sum + s.durationSec, 0)
   const facts = [
@@ -104,7 +104,7 @@ function Overview() {
   ]
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
-      <dl className="glass grid grid-cols-3 rounded-3xl p-6">
+      <dl className="glass grid grid-cols-3 rounded-2xl p-6">
         {facts.map(([label, value]) => (
           <div key={label}>
             <dt className="text-sm text-muted">{label}</dt>
@@ -113,7 +113,7 @@ function Overview() {
         ))}
       </dl>
       <PlayChart sessions={sessions} />
-      <div className="glass rounded-3xl p-6">
+      <div className="glass rounded-2xl p-6">
         <h2 className="mb-3 font-bold">{t('Letzte Sitzungen')}</h2>
         <table className="w-full text-left text-sm">
           <thead className="text-muted">

@@ -1,0 +1,16 @@
+3099d1259f23c9e3e6cd2ad67a2e1458e284ed7727842b04e0f3f5d5358648d8  Navira-Launcher-1.4.0-amd64.deb
+76f33e0e006295ccb8950bface017dc9aa19bba5df0d848c0790cd862e3fc39b  Navira-Launcher-1.4.0-arm64.dmg
+872836d19c0f5a5a22f8c5f3db3be952469ee426828e02b1f87fd95f804912e8  Navira-Launcher-1.4.0-arm64.dmg.blockmap
+6a9306593a48da5b3bec1177f378ebba16a9f6743623dc8b8edee32d254542fd  Navira-Launcher-1.4.0-arm64.zip
+9f4cafe60f4a5bcbbbb7e29fe48da407e5f926ddcb81a08a7e63b3f68549f102  Navira-Launcher-1.4.0-arm64.zip.blockmap
+18a544ed1a6641a7bae7a1b0ba2e43ddb7bfbd21e1cde5e83e02bb8ad0768ef9  Navira-Launcher-1.4.0-x64.dmg
+0ead3320389601ec1f1bd266f81b6d3acb42c571447dbec7ec2f8b5f72ef6673  Navira-Launcher-1.4.0-x64.dmg.blockmap
+d338f74b3a1ab057fc4c45c8441105c52274b4ead562123cdc14b4085d013af5  Navira-Launcher-1.4.0-x64.zip
+02f4b960e33e7a111c5fc6414da73d6525dec0481c4a1fa728ad915bd0a274ee  Navira-Launcher-1.4.0-x64.zip.blockmap
+980aa0569ad52b963bcd21f431fb60115e6ba911701faefdc437f469541f601a  Navira-Launcher-1.4.0-x86_64.AppImage
+ef8ec9fa4c77a35cc3be45ea1ba14d4cf00dfa25c44df45a1f2e0d91abd0d29a  Navira-Launcher-1.4.0-x86_64.rpm
+7d57a7c2f73491b050859254e5f482165d1324885d5239c40eb3b840e97917b7  Navira-Launcher-Setup-1.4.0.exe
+1a03fe6132a9dd1e9e3a916acff9794cba456db09ca0a268401b0dd00590f261  Navira-Launcher-Setup-1.4.0.exe.blockmap
+6f892822c4c7715ab8262c98641752ac275f5b39ef541941055e862310d53cdb  latest-linux.yml
+7f8c45efcda1d76fde2e10b6bd72d59d95b12c52a9559fc0f3888b562bc60f88  latest-mac.yml
+6b23c91ad8757dc1863a9af72f47dcb033aede735a12c2f16f4ebc8632ec7e5c  latest.yml

@@ -1,0 +1,9 @@
+version: 1.4.0
+files:
+  - url: Navira-Launcher-Setup-1.4.0.exe
+    sha512: SiMME2cNBT27EVjVxdWnd1Q/lFU7Fh3bqFsAtG435rnW9sGkgTzSsCnmxvLJwuq/vAP0jAs2lDztqrWJGP+oIA==
+    size: 123489649
+path: Navira-Launcher-Setup-1.4.0.exe
+sha512: SiMME2cNBT27EVjVxdWnd1Q/lFU7Fh3bqFsAtG435rnW9sGkgTzSsCnmxvLJwuq/vAP0jAs2lDztqrWJGP+oIA==
+releaseNotes: "- Neuer Look im Stil der Navira-Website\r\n- NaviraSocials im Launcher: nach rechts wischen, Nachrichten und Bilder lesen und senden\r\n- Forge, NeoForge und Quilt, zusätzlich zu Fabric und Vanilla\r\n- Modpacks, Resource Packs, Shader und Datapacks von Modrinth\r\n- Eigener Bereich für Instanzen, die Startseite zeigt die neueste Navira-Instanz und deine Favoriten\r\n- Launcher auf Englisch umstellbar\r\n"
+releaseDate: '2026-12-28T19:30:24.072Z'

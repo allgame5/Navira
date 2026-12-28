@@ -1,0 +1,24 @@
+version: 1.4.0
+files:
+  - url: Navira-Launcher-1.4.0-x64.zip
+    sha512: dbWhrZ/+5JUce78XAeP+4+dFmk+cLMmw0DjI7oLE3HK7F0xgJBp2SysPC0fZFipLDLnV5NcDOyfhgFTSPHUIxA==
+    size: 123591076
+  - url: Navira-Launcher-1.4.0-arm64.zip
+    sha512: m+1CvTO4f27XI5PfEO7GTcdUYzG32K1dIr9kWHMDwIgnsCpyR6hLX6oNZ+zOJZuIr8FiEqlfMX4iV13i8D+g5g==
+    size: 119438973
+  - url: Navira-Launcher-1.4.0-x64.dmg
+    sha512: wsMvJ1P2v33suXKEQPPa7XKQc3yYYwjW8t7QVKLeEFYKYUalM6pfUQxGGAp6ElS7IHlSPG5/nghZ7X2zYtVqdQ==
+    size: 127070261
+  - url: Navira-Launcher-1.4.0-arm64.dmg
+    sha512: LNVVdMIElJzTKi8Au5YWTlaDG/Ip9AZg7L37ldIR+V7KzlJCPngOJDNmaLSWD/PA5CauoYwqNfaLaJsIQ0isCw==
+    size: 122934457
+path: Navira-Launcher-1.4.0-x64.zip
+sha512: dbWhrZ/+5JUce78XAeP+4+dFmk+cLMmw0DjI7oLE3HK7F0xgJBp2SysPC0fZFipLDLnV5NcDOyfhgFTSPHUIxA==
+releaseNotes: |
+  - Neuer Look im Stil der Navira-Website
+  - NaviraSocials im Launcher: nach rechts wischen, Nachrichten und Bilder lesen und senden
+  - Forge, NeoForge und Quilt, zusätzlich zu Fabric und Vanilla
+  - Modpacks, Resource Packs, Shader und Datapacks von Modrinth
+  - Eigener Bereich für Instanzen, die Startseite zeigt die neueste Navira-Instanz und deine Favoriten
+  - Launcher auf Englisch umstellbar
+releaseDate: '2026-12-28T19:31:03.101Z'

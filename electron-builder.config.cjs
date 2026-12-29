@@ -31,6 +31,8 @@ module.exports = {
     installerSidebar: 'build/installerSidebar.bmp',
     installerHeader: 'build/installerHeader.bmp',
     include: 'build/installer.nsh',
+    installerLanguages: ['de_DE', 'en_US'],
+    displayLanguageSelector: true,
     // Ohne Leerzeichen, weil GitHub sie in Dateinamen ersetzt und der Updater die Datei sonst nicht findet.
     artifactName: 'Navira-Launcher-Setup-${version}.${ext}'
   },

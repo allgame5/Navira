@@ -1,6 +1,1 @@
-- Neues Design mit großen Bildkarten, Banner für die gewählte Instanz und gleitendem Übergang
-- NaviraSocials im Launcher: nach rechts wischen, Nachrichten und Bilder lesen und senden
-- Forge, NeoForge und Quilt, zusätzlich zu Fabric und Vanilla
-- Modpacks, Resource Packs, Shader und Datapacks von Modrinth
-- Eigener Bereich für Instanzen, die Startseite zeigt die neueste Navira-Instanz und deine Favoriten
-- Launcher auf Englisch umstellbar
+- Neuer Installer look 

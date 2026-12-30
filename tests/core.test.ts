@@ -10,7 +10,7 @@ import { addSecret, clearLogs, createLogParser, getLogs, log } from '../src/main
 import { safeJoin } from '../src/main/core/paths.ts'
 import { parseMajor } from '../src/main/services/java.ts'
 import { mavenPath } from '../src/main/services/manifest.ts'
-import { buildArguments, mergeVersions, rulesAllow, splitArgs, type Platform, type VersionJson } from '../src/main/services/version.ts'
+import { buildArguments, mergeVersions, rulesAllow, splitArgs, tuningArguments, type Argument, type Platform, type VersionJson } from '../src/main/services/version.ts'
 
 const win: Platform = { name: 'windows', arch: 'x86_64', version: '10.0.26300' }
 
@@ -40,6 +40,19 @@ test('Alte Versionen erhalten Classpath und Auflösung', () => {
   const { jvm, game } = buildArguments(v, vars, win, { has_custom_resolution: true })
   assert.deepEqual(game, ['--username', 'Alex', '--width', '800', '--height', '600'])
   assert.deepEqual(jvm.slice(-2), ['-cp', 'x.jar'])
+})
+
+test('Speicherverwaltung: Vorgabe von Mojang, eigene Argumente gehen vor', () => {
+  const v = (majorVersion: number, defaults?: Argument[]): VersionJson => ({
+    id: 'v', type: 'release', mainClass: 'M', libraries: [], javaVersion: { component: 'c', majorVersion }, arguments: { 'default-user-jvm': defaults }
+  })
+  const modern = v(25, ['-Xmx2G', { rules: [{ action: 'allow', os: { versionRange: { min: '10.0.17134' } } }], value: ['-XX:+UseZGC'] },
+    { rules: [{ action: 'allow', os: { name: 'osx' } }], value: '-XX:+UseG1GC' }, '-XX:+UseCompactObjectHeaders'])
+  assert.deepEqual(tuningArguments(modern, win, []), ['-XX:+IgnoreUnrecognizedVMOptions', '-XX:+UseZGC', '-XX:+UseCompactObjectHeaders'])
+  assert.deepEqual(tuningArguments(mergeVersions(modern, { ...v(8), arguments: {} }), win, []).slice(1), ['-XX:+UseZGC', '-XX:+UseCompactObjectHeaders'])
+  assert.ok(tuningArguments(v(21), win, []).includes('-XX:+UseG1GC'))
+  assert.deepEqual(tuningArguments(modern, win, ['-XX:+UseShenandoahGC']), [])
+  assert.deepEqual(tuningArguments(v(8), win, []), [])
 })
 
 test('Hilfsfunktionen', () => {

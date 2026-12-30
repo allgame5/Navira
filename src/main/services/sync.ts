@@ -9,6 +9,7 @@ import {
   applyOptions, changeShared, exportKeys, formatSyncCode, GameLink, harvestOptions, importKeys, loadSyncCode, loadSyncState, newSyncCode, parseSyncCode,
   readAllShared, readShared, saveSyncCode, saveSyncState, seedOptions, sharedDir, sharesOptions, SyncClient, syncKey, SyncServer, writeAllShared, type Values
 } from '../naviracore/index.ts'
+import { writeFastOptions } from './fast-options.ts'
 import { gameDirOf, listProfiles } from './profiles.ts'
 import { getSettings, updateSettings } from './settings.ts'
 import { CORE_SERVER } from './sync-config.ts'
@@ -256,6 +257,7 @@ export async function beforeGame(profile: Profile): Promise<void> {
     harvestOptions(dir)
     const recent = listProfiles().filter(shares).sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0))
     recent.some((p) => seedOptions(gameDirOf(p)))
+    writeFastOptions(dir)
     applyOptions(dir)
   })
 }

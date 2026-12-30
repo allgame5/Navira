@@ -2,7 +2,7 @@ import { delimiter } from 'node:path'
 import { APP_VERSION } from '../core/version.ts'
 import { paths } from '../core/paths.ts'
 import type { Installation } from './installer.ts'
-import { buildArguments, currentPlatform, splitArgs } from './version.ts'
+import { buildArguments, currentPlatform, splitArgs, tuningArguments } from './version.ts'
 
 export interface LaunchSession {
   name: string
@@ -52,6 +52,7 @@ export function buildCommand(inst: Installation, session: LaunchSession, opts: L
   const args = buildArguments(version, vars, currentPlatform(), { has_custom_resolution: !opts.fullscreen })
   if (opts.fullscreen) args.game.push('--fullscreen')
   const logging = version.logging?.client
+  const own = splitArgs(opts.jvmArgs)
   return {
     jvm: [
       `-Xmx${opts.ramMb}M`,
@@ -59,7 +60,8 @@ export function buildCommand(inst: Installation, session: LaunchSession, opts: L
       '-Dfile.encoding=UTF-8',
       '-Dstdout.encoding=UTF-8',
       '-Dstderr.encoding=UTF-8',
-      ...splitArgs(opts.jvmArgs),
+      ...tuningArguments(version, currentPlatform(), own),
+      ...own,
       ...args.jvm,
       ...(logging && inst.logConfig ? [logging.argument.replace('${path}', inst.logConfig)] : [])
     ],

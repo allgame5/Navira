@@ -38,7 +38,7 @@ export interface VersionJson {
   downloads?: { client?: Artifact }
   javaVersion?: { component: string; majorVersion: number }
   libraries: Library[]
-  arguments?: { game?: Argument[]; jvm?: Argument[] }
+  arguments?: { game?: Argument[]; jvm?: Argument[]; 'default-user-jvm'?: Argument[] }
   minecraftArguments?: string
   logging?: { client?: { argument: string; file: { id: string; sha1: string; size: number; url: string } } }
 }
@@ -126,7 +126,8 @@ export function mergeVersions(parent: VersionJson, child: VersionJson): VersionJ
     arguments: parent.arguments || child.arguments
       ? {
           game: [...(parent.arguments?.game ?? []), ...(child.arguments?.game ?? [])],
-          jvm: [...(parent.arguments?.jvm ?? []), ...(child.arguments?.jvm ?? [])]
+          jvm: [...(parent.arguments?.jvm ?? []), ...(child.arguments?.jvm ?? [])],
+          'default-user-jvm': parent.arguments?.['default-user-jvm']
         }
       : undefined
   }
@@ -162,6 +163,25 @@ export function buildArguments(
   const ownJvm = version.arguments?.jvm ?? []
   const jvm = expand(ownJvm.includes('${classpath}') ? ownJvm : [...LEGACY_JVM, ...ownJvm])
   return { jvm, game }
+}
+
+/** Vorgabe des offiziellen Launchers für Versionen, die selbst keine mitbringen: kürzere Pausen beim Aufräumen des Speichers. */
+const G1_TUNING = [
+  '-XX:+UnlockExperimentalVMOptions', '-XX:+UseG1GC', '-XX:G1NewSizePercent=20', '-XX:G1ReservePercent=20',
+  '-XX:MaxGCPauseMillis=50', '-XX:G1HeapRegionSize=32M'
+]
+
+/** Speicherverwaltung, die Mojang für die Version empfiehlt. Eigene Argumente des Nutzers gehen vor. */
+export function tuningArguments(version: VersionJson, platform: Platform, own: string[]): string[] {
+  if (platform.arch === 'x86' || (version.javaVersion?.majorVersion ?? 8) < 17) return []
+  // Java startet nicht, wenn zwei Speicherverwaltungen genannt sind.
+  if (own.some((a) => /^-XX:\+Use\w+GC$/.test(a))) return []
+  const official = (version.arguments?.['default-user-jvm'] ?? [])
+    .flatMap((a) => (typeof a === 'string' ? [a] : rulesAllow(a.rules, platform) ? a.value : []))
+    // Wie viel Speicher das Spiel bekommt, steht in den Einstellungen.
+    .filter((a) => !/^-Xm[nsx]/.test(a))
+  // Neuere Java-Versionen streichen manchmal Schalter. Das soll den Start nicht verhindern.
+  return ['-XX:+IgnoreUnrecognizedVMOptions', ...(official.length ? official : G1_TUNING)]
 }
 
 /** Zerlegt frei eingegebene JVM-Argumente und beachtet Anführungszeichen. */

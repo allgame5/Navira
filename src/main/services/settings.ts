@@ -5,8 +5,11 @@ import { JsonStore } from '../core/store.ts'
 
 export const totalRamMb = (): number => Math.floor(os.totalmem() / 1024 / 1024)
 
+/** Ab 16 GB (Windows meldet etwas weniger) bekommt das Spiel mehr, darunter braucht das System den Rest. */
+const defaultRamMb = (): number => (totalRamMb() >= 15_000 ? 6144 : Math.min(4096, Math.floor(totalRamMb() / 2)))
+
 const defaults = (): Settings => ({
-  ramMb: Math.min(4096, Math.floor(totalRamMb() / 2)),
+  ramMb: defaultRamMb(),
   javaPath: null,
   msClientId: '',
   width: 1280,

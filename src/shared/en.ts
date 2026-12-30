@@ -543,5 +543,6 @@ export const en: Record<string, string> = {
   'Aktualisieren': 'Update',
   'Verfügbar': 'Available',
   'Von Navira, noch nicht installiert': 'From Navira, not installed yet',
-  'Alle {0} anzeigen': 'Show all {0}'
+  'Alle {0} anzeigen': 'Show all {0}',
+  '{0} nicht aktualisiert': "{0} wasn't updated"
 }

@@ -28,7 +28,7 @@ export interface Profile {
   jvmArgs: string
   /** Erscheint auf der Startseite */
   favorite: boolean
-  /** Von Navira veröffentlichte Instanz: Kennung aus instances/navira.json */
+  /** Von Navira veröffentlichte Instanz: Kennung aus dem Repository Navira_Instances */
   navira: { id: string; published: string } | null
   /** Modpack von Modrinth, aus dem die Instanz entstanden ist */
   pack: { projectId: string; title: string; version: string } | null
@@ -41,6 +41,22 @@ export type ProfileInput = Pick<
   Profile,
   'name' | 'subtitle' | 'mcVersion' | 'loader' | 'loaderVersion' | 'ramMb' | 'image' | 'gameDir' | 'jvmArgs'
 >
+
+/** Instanz aus dem Katalog von Navira */
+export interface NaviraOffer {
+  id: string
+  name: string
+  subtitle: string
+  mcVersion: string
+  loader: Loader
+  image: string
+  published: string
+  mods: string[]
+  /** null = nicht installiert */
+  profileId: string | null
+  /** Im Katalog hat sich seit der Installation etwas geändert. */
+  outdated: boolean
+}
 
 export interface Settings {
   ramMb: number
@@ -107,7 +123,7 @@ export interface JavaInstall {
 }
 
 export interface Progress {
-  /** Profil-ID, "version:<id>" oder "pack:<projekt>" */
+  /** Profil-ID, "version:<id>", "navira:<id>" oder "pack:<projekt>" */
   key: string
   stage: string
   percent: number
@@ -246,6 +262,10 @@ export interface Api {
   pickImage(): Promise<string | null>
   pickFolder(): Promise<string | null>
 
+  listNavira(refresh?: boolean): Promise<NaviraOffer[]>
+  installNavira(id: string): Promise<Profile>
+  updateNavira(profileId: string): Promise<void>
+
   listVersions(refresh?: boolean): Promise<McVersion[]>
   listLoaderVersions(loader: Loader, mcVersion: string): Promise<LoaderVersion[]>
   installVersion(mcVersion: string): Promise<void>
@@ -329,6 +349,7 @@ export interface Api {
 export const API_METHODS = [
   'getSystemInfo', 'getSettings', 'updateSettings',
   'listProfiles', 'createProfile', 'updateProfile', 'setFavorite', 'deleteProfile', 'openProfileFolder', 'pickImage', 'pickFolder',
+  'listNavira', 'installNavira', 'updateNavira',
   'listVersions', 'listLoaderVersions', 'installVersion',
   'launch', 'repair', 'cancelJob', 'stopGame', 'getGameStates',
   'listAccounts', 'login', 'cancelLogin', 'selectAccount', 'removeAccount',
@@ -352,6 +373,7 @@ export interface Events {
   notice: Notice
   accounts: Account[]
   profiles: Profile[]
+  navira: NaviraOffer[]
   maximized: boolean
   update: UpdateState
   boot: BootStatus
@@ -363,7 +385,7 @@ export interface Events {
 }
 
 export const EVENT_NAMES = [
-  'progress', 'gameState', 'logs', 'notice', 'accounts', 'profiles', 'maximized', 'update', 'boot', 'loginPhase', 'socials', 'sync', 'settings', 'theme'
+  'progress', 'gameState', 'logs', 'notice', 'accounts', 'profiles', 'navira', 'maximized', 'update', 'boot', 'loginPhase', 'socials', 'sync', 'settings', 'theme'
 ] as const satisfies readonly (keyof Events)[]
 
 export interface Bridge {

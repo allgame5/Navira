@@ -13,7 +13,7 @@ import { refreshExpiring, setAccountListener } from './services/accounts.ts'
 import { syncDiscord } from './services/discord.ts'
 import { getGameStates, initGame, runningCount } from './services/game.ts'
 import { latestRelease } from './services/manifest.ts'
-import { syncNavira } from './services/navira.ts'
+import { listNavira } from './services/navira/index.ts'
 import { listProfiles } from './services/profiles.ts'
 import { getSettings, updateSettings } from './services/settings.ts'
 import { initSocials, syncSocials } from './services/socials.ts'
@@ -24,6 +24,7 @@ import { setLanguage, t } from '../shared/i18n.ts'
 
 
 const TOKEN_CHECK_MS = 30 * 60_000
+const INSTANCE_CHECK_MS = 30 * 60_000
 /** Frühere Namen des Launchers, der jüngste zuerst: Es werden nur Daten aus dem ersten Treffer übernommen. */
 const FORMER_NAMES = ['Nivra Launcher', 'Basalt Launcher']
 /** So lange bleibt jeder Schritt im Ladescreen mindestens lesbar. */
@@ -31,6 +32,8 @@ const MIN_STEP_MS = 450
 
 let win: BrowserWindow | null = null
 let visible = false
+/** Instanzen, von denen der Nutzer schon wissen kann */
+const knownOffers = new Set<string>()
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'navira-img', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
 
@@ -67,6 +70,21 @@ async function checkForRelease(): Promise<void> {
   if (seen === latest) return
   updateSettings({ lastSeenRelease: latest })
   if (seen) notify({ kind: 'info', title: t('Minecraft {0} ist da', latest), body: t('Lege unter Versions eine Instanz dafür an.') })
+}
+
+/** Sucht im Hintergrund nach neuen und geänderten Instanzen. */
+async function checkInstances(): Promise<void> {
+  try {
+    const offers = await listNavira(true)
+    emit('navira', offers)
+    const fresh = knownOffers.size ? offers.filter((o) => !knownOffers.has(o.id)) : []
+    offers.forEach((o) => knownOffers.add(o.id))
+    for (const o of fresh) {
+      notify({ kind: 'info', title: t('{0} ist da', o.name), body: t('Du kannst die Instanz jetzt unter Instanzen installieren.') })
+    }
+  } catch (e) {
+    launcherLog('INFO', (e as Error).message)
+  }
 }
 
 function connectServices(rendererReady: () => void): void {
@@ -126,7 +144,7 @@ async function boot(): Promise<void> {
   await step(t('Prüfe Updates…'), 25, 5000, checkForUpdate)
   await step(t('Prüfe Anmeldung…'), 55, 10_000, refreshExpiring)
   win = createMain()
-  await step(t('Lade Instanzen…'), 75, 4000, () => syncNavira(true))
+  await step(t('Lade Instanzen…'), 75, 4000, checkInstances)
   await step(t('Öffne Launcher…'), 90, 15_000, async () => {
     await loadMain(win!)
     await ready
@@ -139,6 +157,7 @@ async function boot(): Promise<void> {
   startSync()
 
   setInterval(() => void refreshExpiring(), TOKEN_CHECK_MS)
+  setInterval(() => void checkInstances(), INSTANCE_CHECK_MS)
   checkForRelease().catch((e: Error) => launcherLog('WARN', t('Versionsprüfung nicht möglich: {0}', e.message)))
 }
 

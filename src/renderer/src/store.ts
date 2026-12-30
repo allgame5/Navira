@@ -1,7 +1,7 @@
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
 import type {
-  Account, GameState, SocialsState, LogLine, LoginPhase, McVersion, Notice, Profile, Progress, Settings, SyncState, SystemInfo, UpdateState
+  Account, GameState, SocialsState, LogLine, LoginPhase, McVersion, NaviraOffer, Notice, Profile, Progress, Settings, SyncState, SystemInfo, UpdateState
 } from '../../shared/types.ts'
 import { THEMES, type Theme } from '../../shared/brand.ts'
 import { setLanguage, t } from '../../shared/i18n.ts'
@@ -17,6 +17,8 @@ interface State {
   view: View
   dialog: Dialog
   profiles: Profile[]
+  /** Katalog aus Navira_Instances */
+  offers: NaviraOffer[]
   settings: Settings | null
   system: SystemInfo | null
   accounts: Account[]
@@ -47,6 +49,7 @@ export const useStore = create<State>(() => ({
   view: 'home',
   dialog: null,
   profiles: [],
+  offers: [],
   settings: null,
   system: null,
   accounts: [],
@@ -130,6 +133,15 @@ export async function loadVersions(refresh = false): Promise<void> {
   }
 }
 
+export const loadOffers = async (refresh = false): Promise<void> => {
+  // Ohne Internet und ohne gespeicherte Liste gibt es eben nichts zu installieren.
+  const offers = await api.listNavira(refresh).catch(() => null)
+  if (offers) set({ offers })
+}
+
+export const installOffer = (offer: NaviraOffer): Promise<boolean> =>
+  attempt(t('{0} nicht installiert', offer.name), async () => selectProfile((await api.installNavira(offer.id)).id))
+
 function applyLanguage(settings: Settings): void {
   setLanguage(settings.language)
   document.documentElement.lang = settings.language
@@ -190,7 +202,9 @@ export async function init(): Promise<void> {
   on('progress', (progress) => set({ progress }))
   on('gameState', (state) => {
     set((s) => ({ games: { ...s.games, [state.key]: state } }))
-    if (state.status !== 'preparing') void loadVersions()
+    if (state.status === 'preparing') return
+    void loadVersions()
+    void loadOffers()
   })
   on('logs', (batch) => set((s) => ({ logs: [...s.logs, ...batch].slice(-MAX_LOGS) })))
   on('notice', pushNotice)
@@ -200,7 +214,11 @@ export async function init(): Promise<void> {
   )
   on('loginPhase', (loginPhase) => set({ loginPhase }))
   on('update', (update) => set({ update }))
-  on('profiles', (profiles) => set({ profiles }))
+  on('profiles', (profiles) => {
+    set({ profiles })
+    void loadOffers()
+  })
+  on('navira', (offers) => set({ offers }))
   on('socials', (socials) => set({ socials }))
   on('sync', (sync) => set({ sync }))
   on('settings', (settings) => {
@@ -222,5 +240,5 @@ export async function init(): Promise<void> {
   })
   set({ ready: true })
   void api.rendererReady()
-  await loadVersions()
+  await Promise.all([loadVersions(), loadOffers()])
 }

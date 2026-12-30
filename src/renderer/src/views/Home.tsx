@@ -1,11 +1,11 @@
-import { ArrowRight, Play, SlidersHorizontal, Square } from 'lucide-react'
+import { ArrowRight, Download, Play, SlidersHorizontal, Square } from 'lucide-react'
 import { useRef, type WheelEvent } from 'react'
 import { t } from '../../../shared/i18n.ts'
 import { LOADER_NAMES } from '../../../shared/types.ts'
 import { ProgressCard } from '../components/ProgressCard.tsx'
 import { Button } from '../components/ui.tsx'
 import { imageUrl } from '../images.ts'
-import { api, homeProfiles, launchProfile, openDialog, selectProfile, setView, useActiveProfile, useStore } from '../store.ts'
+import { api, homeProfiles, installOffer, launchProfile, openDialog, selectProfile, setView, useActiveProfile, useStore } from '../store.ts'
 import { usePageWheel } from '../wheel.ts'
 
 /** Zeigt nur die neueste Instanz von Navira und die Favoriten. Alles andere steht unter „Instanzen“. */
@@ -14,6 +14,7 @@ export function Home() {
   const progress = useStore((s) => s.progress)
   const games = useStore((s) => s.games)
   const selected = useActiveProfile()
+  const offer = useStore((s) => s.offers[0])
   const shown = homeProfiles(profiles)
   const active = shown.find((p) => p.id === selected?.id) ?? shown[0]
   const status = active ? (games[active.id]?.status ?? 'idle') : 'idle'
@@ -57,6 +58,15 @@ export function Home() {
               >
                 <SlidersHorizontal size={19} />
               </button>
+            </div>
+          </div>
+        ) : offer && !profiles.length ? (
+          <div className="animate-rise max-w-2xl">
+            <h1 className="text-[clamp(2.75rem,4.4vw,4.25rem)] leading-tight font-bold tracking-[-0.03em] text-balance drop-shadow-lg">{offer.name}</h1>
+            <p className="mt-1 max-w-lg leading-relaxed font-medium text-ink/80 drop-shadow">{offer.subtitle}</p>
+            <div className="mt-4 flex gap-2.5">
+              <Button variant="primary" className="h-11 px-7!" disabled={busy} onClick={() => installOffer(offer)}><Download size={16} /> {t('Installieren')}</Button>
+              <Button className="h-11" onClick={() => setView('instances')}>{t('Andere Version')}</Button>
             </div>
           </div>
         ) : (

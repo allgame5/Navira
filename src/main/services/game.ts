@@ -8,7 +8,7 @@ import { listCrashes } from './crashes.ts'
 import { install, type InstallRequest, type Installation } from './installer.ts'
 import { windowlessJava } from './java.ts'
 import { installModpack } from './modpack.ts'
-import { updateNaviraMods } from './navira.ts'
+import { installNavira, updateNavira } from './navira/index.ts'
 import { gameDirOf, getProfile, recordSession } from './profiles.ts'
 import { clampRam, getSettings } from './settings.ts'
 import { afterGame, beforeGame, gameEnv } from './sync.ts'
@@ -113,6 +113,23 @@ export const installPack = (projectId: string): Promise<Profile> => {
   })
 }
 
+export const installInstance = (id: string): Promise<Profile> => {
+  const key = `navira:${id}`
+  return exclusive(key, async (signal) => {
+    const profile = await installNavira(id, progressReporter(key), signal)
+    events.profilesChanged()
+    events.notice({ kind: 'success', title: t('{0} ist installiert', profile.name), body: t('Minecraft wird beim ersten Start geladen.') })
+    return profile
+  })
+}
+
+export const updateInstance = (id: string): Promise<void> => {
+  const profile = getProfile(id)
+  // Unter Windows sind die Mods eines laufenden Spiels gesperrt.
+  if (running.has(id)) return Promise.reject(new Error(t('{0} läuft bereits.', profile.name)))
+  return exclusive(id, (signal) => updateNavira(profile, progressReporter(id), signal))
+}
+
 export const repair = (id: string): Promise<void> => {
   const profile = getProfile(id)
   return exclusive(id, async (signal) => {
@@ -131,7 +148,7 @@ export const launch = (id: string): Promise<void> => {
     const installation = await install(requestFor(profile), report, signal)
     if (profile.navira) {
       report(t('Navira-Mods werden geprüft'))
-      await updateNaviraMods(profile, signal)
+      await updateNavira(profile, report, signal)
     }
     report(t('Einstellungen werden abgeglichen'))
     await beforeGame(profile)

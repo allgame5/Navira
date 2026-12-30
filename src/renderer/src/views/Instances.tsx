@@ -1,13 +1,15 @@
-import { FolderOpen, LayoutGrid, List, Package, Play, Plus, Search, Settings as Gear, Square, Star } from 'lucide-react'
+import { Download, FolderOpen, LayoutGrid, List, Package, Play, Plus, RefreshCw, Search, Settings as Gear, Square, Star } from 'lucide-react'
 import { useState } from 'react'
 import { t } from '../../../shared/i18n.ts'
-import { LOADER_NAMES, type Profile } from '../../../shared/types.ts'
+import { LOADER_NAMES, type NaviraOffer, type Profile } from '../../../shared/types.ts'
 import { ProgressCard } from '../components/ProgressCard.tsx'
 import { Button, Empty, IconButton } from '../components/ui.tsx'
 import { formatDate, formatDuration } from '../format.ts'
 import { imageUrl } from '../images.ts'
-import { api, attempt, latestNavira, launchProfile, openDialog, selectProfile, setView, useActiveProfile, useStore } from '../store.ts'
+import { api, attempt, installOffer, latestNavira, launchProfile, loadOffers, openDialog, selectProfile, setView, useActiveProfile, useStore } from '../store.ts'
 import { usePageWheel } from '../wheel.ts'
+
+const PREVIEW = 4
 
 type Group = 'navira' | 'own' | 'pack'
 const groupOf = (p: Profile): Group => (p.navira ? 'navira' : p.pack ? 'pack' : 'own')
@@ -69,9 +71,42 @@ function Card({ profile: p, selected, pinned, list }: { profile: Profile; select
   )
 }
 
+/** Instanz aus dem Katalog, die hier noch nicht installiert ist */
+function OfferCard({ offer: o, list }: { offer: NaviraOffer; list: boolean }) {
+  const busy = useStore((s) => Object.values(s.games).some((g) => g.status === 'preparing'))
+  const loading = useStore((s) => s.games[`navira:${o.id}`]?.status === 'preparing')
+  const detail = `${o.mcVersion} · ${LOADER_NAMES[o.loader]}`
+  const install = (
+    <Button className="shrink-0 px-3! py-2!" aria-label={t('{0} installieren', o.name)} title={o.mods.join(', ')} disabled={busy} onClick={() => installOffer(o)}>
+      <Download size={15} /> {loading ? t('Lädt …') : t('Installieren')}
+    </Button>
+  )
+  if (list) {
+    return (
+      <li className="card flex items-center gap-4 p-2">
+        <img src={imageUrl(o.image)} alt="" className="h-12 w-20 rounded-lg object-cover opacity-60" />
+        <span className="min-w-0 flex-1 truncate font-semibold">{o.name}</span>
+        <span className="text-sm text-muted">{detail}</span>
+        {install}
+      </li>
+    )
+  }
+  return (
+    <li className="card">
+      <img src={imageUrl(o.image)} alt="" className="aspect-[2/1] w-full object-cover opacity-60" />
+      <div className="px-3.5 pt-2.5 pb-3.5">
+        <span className="block truncate font-bold">{o.name}</span>
+        <span className="mb-2.5 block truncate text-xs text-muted">{detail}</span>
+        {install}
+      </div>
+    </li>
+  )
+}
+
 function Details({ profile: p, pinned }: { profile: Profile; pinned: boolean }) {
   const status = useStore((s) => s.games[p.id]?.status ?? 'idle')
   const busy = useStore((s) => Object.values(s.games).some((g) => g.status === 'preparing'))
+  const outdated = useStore((s) => s.offers.some((o) => o.profileId === p.id && o.outdated))
   const rows = [
     ['Minecraft', p.mcVersion],
     [t('Loader'), p.loaderVersion ? `${LOADER_NAMES[p.loader]} ${p.loaderVersion}` : LOADER_NAMES[p.loader]],
@@ -100,6 +135,9 @@ function Details({ profile: p, pinned }: { profile: Profile; pinned: boolean }) 
           ) : (
             <Button variant="primary" className="px-7!" disabled={busy} onClick={() => launchProfile(p)}><Play size={15} fill="currentColor" /> {status === 'preparing' ? t('Startet …') : 'Launch'}</Button>
           )}
+          {outdated && status === 'idle' && (
+            <Button className="bg-black/40!" disabled={busy} title={t('Passiert sonst beim nächsten Start.')} onClick={() => attempt(t('{0} nicht aktualisiert', p.name), () => api.updateNavira(p.id))}><RefreshCw size={16} /> {t('Aktualisieren')}</Button>
+          )}
           <Button className="bg-black/40!" onClick={() => setView('browse')}><Package size={16} /> {t('Mods und Packs')}</Button>
           <IconButton label={t('{0} bearbeiten', p.name)} className="rim size-10! bg-black/40" onClick={() => openDialog({ type: 'profile', profile: p })}><Gear size={17} /></IconButton>
           <IconButton label={t('Ordner von {0} öffnen', p.name)} className="rim size-10! bg-black/40" onClick={() => attempt(t('Ordner nicht geöffnet'), () => api.openProfileFolder(p.id))}><FolderOpen size={17} /></IconButton>
@@ -118,6 +156,7 @@ export function Instances() {
   const [tab, setTab] = useState<Group | 'all'>('all')
   const [list, setList] = useState(false)
   const wheel = usePageWheel('up', () => setView('home'))
+  const offers = useStore((s) => s.offers)
   const latest = latestNavira(profiles)?.id
   const needle = query.trim().toLowerCase()
   const found = profiles
@@ -126,6 +165,11 @@ export function Instances() {
   const groups = GROUPS.filter((g) => tab === 'all' || tab === g.id)
     .map((g) => ({ ...g, items: found.filter((p) => groupOf(p) === g.id) }))
     .filter((g) => g.items.length)
+  const available = tab === 'all' || tab === 'navira'
+    ? offers.filter((o) => !o.profileId && `${o.name} ${o.mcVersion} ${LOADER_NAMES[o.loader]}`.toLowerCase().includes(needle))
+    : []
+  // Unter „Alle“ nur die neuesten, sonst gehen die eigenen Instanzen unter.
+  const listed = tab === 'all' && !needle ? available.slice(0, PREVIEW) : available
 
   return (
     <div className="flex h-full flex-col px-9 pt-1 pb-6" onWheel={wheel}>
@@ -165,7 +209,19 @@ export function Instances() {
             </ul>
           </section>
         ))}
-        {!groups.length && <Empty>{needle ? t('Keine Instanz passt zu „{0}“.', query.trim()) : t('Hier ist noch nichts. Lege eine Instanz an oder lade ein Modpack unter Browse.')}</Empty>}
+        {listed.length > 0 && (
+          <section className="pt-4">
+            <div className="mb-2.5 flex items-center gap-2">
+              <h2 className="text-sm font-semibold">{t('Verfügbar')} <span className="ml-1.5 text-xs font-normal text-muted">{t('Von Navira, noch nicht installiert')}</span></h2>
+              <IconButton label={t('Liste aktualisieren')} className="size-7!" onClick={() => loadOffers(true)}><RefreshCw size={14} /></IconButton>
+              {listed.length < available.length && <button type="button" className="ml-auto text-sm font-semibold text-accent-bright hover:underline" onClick={() => setTab('navira')}>{t('Alle {0} anzeigen', available.length)}</button>}
+            </div>
+            <ul className={list ? 'flex flex-col gap-2' : 'grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3'}>
+              {listed.map((o) => <OfferCard key={o.id} offer={o} list={list} />)}
+            </ul>
+          </section>
+        )}
+        {!groups.length && !listed.length && <Empty>{needle ? t('Keine Instanz passt zu „{0}“.', query.trim()) : t('Hier ist noch nichts. Lege eine Instanz an oder lade ein Modpack unter Browse.')}</Empty>}
       </div>
     </div>
   )

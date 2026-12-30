@@ -60,17 +60,16 @@ Das Repository steht in der `package.json` unter `repository` und muss öffentli
 Nur Installationen, die schon mit eingetragenem Repository gebaut wurden, finden Updates. Ohne Release oder ohne
 Internet startet der Launcher normal.
 
-## Navira-Instanzen veröffentlichen
+## Navira-Instanzen
 
-Die Startseite zeigt die neueste Instanz aus `instances/navira.json` und dazu die Favoriten. Der Launcher liest die Datei
-beim Start direkt von GitHub (Branch `main`), ein neues Release ist dafür nicht nötig. Für eine neue Instanz einen Eintrag
-mit neuer `id` und aktuellem Datum in `published` ergänzen und hochladen. Bei jedem Spieler wird sie beim nächsten Start
-angelegt und beim ersten Spielen geladen.
+Die Instanzen stehen im Repository [Navira_Instances](https://github.com/allgame5/Navira_Instances), nicht im Launcher. Neue
+und geänderte erscheinen dort ohne neues Release, wie das geht, steht in dessen README.
 
-- `loader`: `vanilla`, `fabric`, `forge`, `neoforge` oder `quilt`. `loaderVersion: null` nimmt die neueste stabile Version.
-- `image`: `preset:` und ein Name aus `src/renderer/src/images.ts`
-- `mods`: `{ "modrinth": "projekt" }` oder `{ "github": "allgame5/REPO", "file": "Datei.jar" }`. Bei GitHub-Mods zählt immer
-  das neueste Release, der Launcher aktualisiert sie vor jedem Start. Andere GitHub-Konten sind nicht erlaubt.
+- Der Launcher lädt nur die Liste. Die Mods einer Instanz lädt er erst, wenn man sie installiert.
+- Beim Start der Instanz und alle 30 Minuten vergleicht er die `revision` aus der Liste mit der installierten. Nur bei einem
+  Unterschied lädt er Geändertes neu und entfernt, was nicht mehr dazugehört.
+- Eigene und abgeschaltete Mods bleiben, wie sie sind. Hat jemand Minecraft-Version oder Loader geändert, fasst der Launcher
+  die Instanz nicht mehr an.
 
 ## Sprache
 
@@ -116,13 +115,12 @@ src/
       updater.ts           Auto-Updates über GitHub Releases
       content.ts           Mods, Resource Packs, Shader und Datapacks von Modrinth
       modpack.ts           Modpacks von Modrinth als eigene Instanz
-      navira.ts            Veröffentlichte Navira-Instanzen
+      navira/              Instanzen aus Navira_Instances: Liste, Dateien, Installieren und Aktualisieren
       socials.ts           NaviraSocials: Verbindung, Nachrichten, Freunde
       profiles.ts, settings.ts, crashes.ts
   preload/index.ts         Gibt nur die freigegebenen Methoden weiter
   renderer/src/            React-Oberfläche: views/, components/, store.ts; splash.ts für den Ladescreen
 electron-builder.config.cjs  Installer und Update-Kanal
-instances/navira.json      Veröffentlichte Navira-Instanzen
 tests/                     Tests für Kernlogik, Login und Updates
 ```
 

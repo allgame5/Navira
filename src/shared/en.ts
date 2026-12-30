@@ -530,5 +530,18 @@ export const en: Record<string, string> = {
   Koralle: 'Coral',
   'Tiefe Stadt': 'Deep city',
   'Dieses Design gibt es nicht.': "This theme doesn't exist.",
-  'Design nicht gespeichert': "Theme wasn't saved"
+  'Design nicht gespeichert': "Theme wasn't saved",
+  'Diese Instanz versteht der Launcher nicht. Vielleicht braucht er ein Update.': "The launcher doesn't understand this instance. It may need an update.",
+  'Mods werden geladen': 'Loading mods',
+  'Instanz wird geladen': 'Loading instance',
+  '{0} ist da': '{0} is here',
+  'Du kannst die Instanz jetzt unter Instanzen installieren.': 'You can now install it under Instances.',
+  'Minecraft wird beim ersten Start geladen.': 'Minecraft downloads on first launch.',
+  'Andere Version': 'Other version',
+  '{0} installieren': 'Install {0}',
+  'Passiert sonst beim nächsten Start.': 'Otherwise happens on next launch.',
+  'Aktualisieren': 'Update',
+  'Verfügbar': 'Available',
+  'Von Navira, noch nicht installiert': 'From Navira, not installed yet',
+  'Alle {0} anzeigen': 'Show all {0}'
 }

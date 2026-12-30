@@ -16,6 +16,7 @@ import * as game from './services/game.ts'
 import * as java from './services/java.ts'
 import { listLoaderVersions } from './services/loaders.ts'
 import * as manifest from './services/manifest.ts'
+import { listNavira } from './services/navira/index.ts'
 import * as profiles from './services/profiles.ts'
 import * as settings from './services/settings.ts'
 import * as socials from './services/socials.ts'
@@ -97,6 +98,10 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
       return `file:${name}`
     },
     pickFolder: () => pick({ title: t('Spielordner wählen'), properties: ['openDirectory', 'createDirectory'] }),
+
+    listNavira: (refresh) => listNavira(refresh),
+    installNavira: (id) => game.installInstance(id),
+    updateNavira: (id) => game.updateInstance(id),
 
     listVersions: (refresh) => manifest.listVersions(refresh),
     listLoaderVersions: (loader, v) => listLoaderVersions(loader, v),

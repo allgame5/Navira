@@ -1,1 +1,4 @@
-- Neue instanzen bis zu der version 1.21
+- Navira-Instanzen von 1.21 bis zur neuesten Version: Du installierst nur, was du brauchst
+- Neue und geänderte Instanzen kommen von selbst an
+- Dieselben Einstellungen, Tasten und Designs in allen Instanzen
+- Fünf Designs für Launcher und Mods zusammen

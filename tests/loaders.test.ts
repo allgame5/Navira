@@ -3,11 +3,9 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { test } from 'node:test'
 import { strToU8, zipSync } from 'fflate'
-import bundled from '../instances/navira.json' with { type: 'json' }
 import { modLoaders } from '../src/main/services/content.ts'
 import { compareLoose, neoforgeMinecraft } from '../src/main/services/loaders.ts'
 import { readPack } from '../src/main/services/modpack.ts'
-import { parseFeed } from '../src/main/services/navira.ts'
 import { upgradeProfile } from '../src/main/services/profiles.ts'
 import { mergeVersions, type VersionJson } from '../src/main/services/version.ts'
 
@@ -49,14 +47,6 @@ test('Modpack: Version, Loader, Downloads und Overrides', () => {
   assert.equal(new TextDecoder().decode(pack.extra.at(-1)![1]), 'neu')
   assert.throws(() => readPack(zip([file('../../boese.jar', 'https://cdn.modrinth.com/x')]), dir), /Pfad/)
   assert.throws(() => readPack(zip([file('mods/a.jar', 'https://example.com/a.jar')]), dir))
-})
-
-test('Navira-Feed: neueste zuerst, kaputte und fremde Einträge fallen weg', () => {
-  const ok = bundled.instances[0]!
-  assert.equal(parseFeed(bundled).length, bundled.instances.length)
-  const feed = parseFeed({ instances: [ok, { ...ok, id: 'neu', published: '2027-01-01' }, { ...ok, name: '' }, { ...ok, mods: [{ github: 'fremd/repo', file: 'a.jar' }] }] })
-  assert.deepEqual(feed.map((i) => i.id), ['neu', ok.id])
-  assert.deepEqual(parseFeed(null), [])
 })
 
 test('Profile aus 1.3.0 behalten Loader-Version und Platz auf der Startseite', () => {

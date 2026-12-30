@@ -30,3 +30,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # Nur ein Hinweis: Ein Ausfall des Servers soll keinen Build verhindern.
+      - name: Sync-Server prüfen
+        continue-on-error: true
+        run: node scripts/check-sync.ts

@@ -11,6 +11,7 @@ import {
 } from '../naviracore/index.ts'
 import { gameDirOf, listProfiles } from './profiles.ts'
 import { getSettings, updateSettings } from './settings.ts'
+import { CORE_SERVER } from './sync-config.ts'
 import { activeUuid, joinMojang, keyFolder, reconnect } from './socials.ts'
 
 /**
@@ -18,8 +19,6 @@ import { activeUuid, joinMojang, keyFolder, reconnect } from './socials.ts'
  * Der Ordner naviracore/ ist eine Kopie von launcher/ aus https://github.com/allgame5/NaviraCORE. Änderungen gehören dorthin.
  */
 
-/** Adresse des Sync-Servers samt Fingerabdruck. Der Server zeigt sie mit „docker compose logs core | grep Adresse“. */
-const CORE_SERVER = process.env.NAVIRA_CORE_SERVER ?? ''
 const CHECK_MS = 60_000
 /** Ein langsamer Server darf den Spielstart nicht aufhalten. */
 const LAUNCH_WAIT_MS = 4000

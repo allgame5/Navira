@@ -86,8 +86,8 @@ Zum Testen gegen einen lokalen Server die Umgebungsvariable `NAVIRA_SOCIALS_SERV
 
 Der Launcher hält über [NaviraCORE](https://github.com/allgame5/NaviraCORE) Einstellungen, Design und Schlüssel mit den Mods
 und mit anderen PCs gleich. `src/main/naviracore/` ist eine Kopie des Ordners `launcher/` von dort, Änderungen gehören in
-jenes Repository. Die Anbindung steht in `src/main/services/sync.ts`, dort gehört auch die Adresse des Sync-Servers hinein
-(`CORE_SERVER`). Zum Testen gegen einen lokalen Server `NAVIRA_CORE_SERVER=localhost:8080` setzen.
+jenes Repository. Die Anbindung steht in `src/main/services/sync.ts`, die Adresse des Sync-Servers in `sync-config.ts`
+daneben. `node scripts/check-sync.ts` prüft, ob er erreichbar ist. Zum Testen gegen einen lokalen Server `NAVIRA_CORE_SERVER=localhost:8080` setzen.
 
 ## Aufbau
 

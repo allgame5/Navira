@@ -1,6 +1,3 @@
-- Sync: Einstellungen, Design und Nachrichten auf allen deinen PCs, verschlüsselt. Einrichten unter Einstellungen → Sync
-- Navira-Instanzen von 1.21 bis zur neuesten Version: Du installierst nur, was du brauchst
-- Neue und geänderte Instanzen kommen von selbst an
-- Dieselben Minecraft-Einstellungen und Tasten in allen Instanzen
-- Fünf Designs für Launcher und Mods zusammen
-- Wer NaviraSOCIALS von Hand installiert hat, braucht dort jetzt Version 1.8.0
+- Mehr Leistung: Minecraft startet mit den Java-Einstellungen, die Mojang empfiehlt. Das sorgt für weniger Ruckler
+- Neue Spieler beginnen mit schnellen Grafikeinstellungen. Wer schon etwas eingestellt hat, behält es
+- Ab 16 GB Arbeitsspeicher bekommt Minecraft als Standard 6 GB

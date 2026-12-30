@@ -1,4 +1,6 @@
+- Sync: Einstellungen, Design und Nachrichten auf allen deinen PCs, verschlüsselt. Einrichten unter Einstellungen → Sync
 - Navira-Instanzen von 1.21 bis zur neuesten Version: Du installierst nur, was du brauchst
 - Neue und geänderte Instanzen kommen von selbst an
-- Dieselben Einstellungen, Tasten und Designs in allen Instanzen
+- Dieselben Minecraft-Einstellungen und Tasten in allen Instanzen
 - Fünf Designs für Launcher und Mods zusammen
+- Wer NaviraSOCIALS von Hand installiert hat, braucht dort jetzt Version 1.8.0

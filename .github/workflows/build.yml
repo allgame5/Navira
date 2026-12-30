@@ -1,0 +1,32 @@
+name: Build
+
+# Prüft jede Änderung, ohne etwas zu veröffentlichen. Installer und Release auf main baut main.yml.
+on:
+  push:
+    branches-ignore: [main, installers]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # src/main/naviracore ist eine Kopie. Abweichungen gehören nach NaviraCORE.
+      - name: Kopie von NaviraCORE vergleichen
+        env:
+          CORE_VERSION: v1.0.0
+        run: |
+          git clone -q --depth 1 --branch "$CORE_VERSION" https://github.com/allgame5/NaviraCORE "$RUNNER_TEMP/core"
+          diff -r --exclude=test "$RUNNER_TEMP/core/launcher" src/main/naviracore
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build

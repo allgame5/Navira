@@ -2,7 +2,8 @@ import { X } from 'lucide-react'
 import type { Progress } from '../../../shared/types.ts'
 import { formatBytes } from '../format.ts'
 import { api } from '../store.ts'
-import { IconButton } from './ui.tsx'import { t } from '../../../shared/i18n.ts'
+import { IconButton } from './ui.tsx'
+import { t } from '../../../shared/i18n.ts'
 
 
 export function ProgressCard({ progress, className = '' }: { progress: Progress; className?: string }) {

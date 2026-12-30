@@ -6,6 +6,7 @@ import type { Api, Events, IpcResult } from '../shared/types.ts'
 import { API_METHODS } from '../shared/types.ts'
 import { paths } from './core/paths.ts'
 import { clearLogs, getLogs } from './core/log.ts'
+import { sharedDir } from './naviracore/index.ts'
 import * as accounts from './services/accounts.ts'
 import { MS_CLIENT_ID } from './services/auth-config.ts'
 import * as content from './services/content.ts'
@@ -18,6 +19,7 @@ import * as manifest from './services/manifest.ts'
 import * as profiles from './services/profiles.ts'
 import * as settings from './services/settings.ts'
 import * as socials from './services/socials.ts'
+import * as sync from './services/sync.ts'
 import * as updater from './services/updater.ts'
 import { t } from '../shared/i18n.ts'
 
@@ -52,6 +54,7 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
       const next = settings.updateSettings(patch)
       syncDiscord()
       if (patch.socials !== undefined) socials.syncSocials()
+      sync.pokeSync()
       return next
     },
 
@@ -157,7 +160,11 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
     listWorlds: (id) => content.listWorlds(profiles.getProfile(id)),
 
     getSocials: async () => socials.getSocials(),
-    socialsEnable: () => socials.enableSocials(),
+    socialsEnable: async () => {
+      sync.assertNoWaitingKey()
+      await socials.enableSocials()
+      sync.pokeSync()
+    },
     socialsReconnect: async () => socials.reconnect(),
     socialsHistory: async (id) => socials.loadHistory(id),
     socialsRead: async (id) => socials.markRead(id),
@@ -165,11 +172,28 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
     socialsSend: (id, text, image) => socials.sendMessage(id, text, image),
     socialsImage: (id, key) => socials.loadImage(id, key),
     socialsSkin: (id) => socials.loadSkin(id),
-    socialsTrust: async (id) => socials.trustFriend(id),
+    socialsTrust: async (id) => {
+      socials.trustFriend(id)
+      sync.pokeSync()
+    },
     socialsCode: async (id) => socials.safetyCode(id),
     socialsAdd: async (name) => socials.addFriend(name),
     socialsAccept: async (id) => socials.acceptFriend(id),
     socialsRemove: async (id) => socials.removeFriend(id),
+
+    getSync: async () => sync.getSync(),
+    syncCreate: () => sync.createSync(),
+    syncJoin: (code) => sync.joinSync(code),
+    syncCode: async () => sync.showCode(),
+    syncLeave: () => sync.leaveSync(),
+    syncErase: () => sync.eraseSync(),
+    openSharedFolder: async () => {
+      const error = await shell.openPath(sharedDir())
+      if (error) throw new Error(error)
+    },
+
+    getTheme: async () => sync.getTheme(),
+    setTheme: async (theme) => sync.setTheme(theme),
 
     getUpdateState: async () => updater.getUpdateState(),
     checkForUpdate: () => updater.checkForUpdate(),

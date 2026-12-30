@@ -4,7 +4,8 @@ import { Console } from '../components/Console.tsx'
 import { Crashes } from '../components/Crashes.tsx'
 import { Empty, Page, Segmented } from '../components/ui.tsx'
 import { formatDateTime, formatDuration } from '../format.ts'
-import { api, attempt, useStore } from '../store.ts'import { locale, t } from '../../../shared/i18n.ts'
+import { api, attempt, useStore } from '../store.ts'
+import { locale, t } from '../../../shared/i18n.ts'
 
 
 type Tab = 'overview' | 'console' | 'crashes'

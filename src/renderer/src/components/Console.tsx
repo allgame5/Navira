@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, Save, Search, Trash2 } from 'lucide-react'
 import type { LogLevel } from '../../../shared/types.ts'
 import { api, attempt, useStore } from '../store.ts'
-import { Button, Empty, IconButton, Segmented } from './ui.tsx'import { locale, t } from '../../../shared/i18n.ts'
+import { Button, Empty, IconButton, Segmented } from './ui.tsx'
+import { locale, t } from '../../../shared/i18n.ts'
 
 
 const VISIBLE = 1000

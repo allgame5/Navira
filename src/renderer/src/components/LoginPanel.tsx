@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { CircleAlert, LoaderCircle } from 'lucide-react'
 import { api, saveSettings, useStore } from '../store.ts'
-import { Button, Field } from './ui.tsx'import { t } from '../../../shared/i18n.ts'
+import { Button, Field } from './ui.tsx'
+import { t } from '../../../shared/i18n.ts'
 
 
 const REGISTER_URL = 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade'

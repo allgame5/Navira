@@ -1,4 +1,8 @@
+import type { SyncState } from '../main/naviracore/state.ts'
+import type { Theme } from './brand.ts'
 import type { Language } from './i18n.ts'
+
+export type { SyncState, SyncStatus } from '../main/naviracore/state.ts'
 
 export const LOADERS = ['vanilla', 'fabric', 'forge', 'neoforge', 'quilt'] as const
 export type Loader = (typeof LOADERS)[number]
@@ -51,6 +55,8 @@ export interface Settings {
   language: Language
   /** NaviraSocials im Launcher verbinden */
   socials: boolean
+  /** Minecraft-Einstellungen und Tasten in allen Instanzen gleich halten */
+  sharedOptions: boolean
   activeProfileId: string | null
   lastSeenRelease: string | null
 }
@@ -291,6 +297,22 @@ export interface Api {
   socialsAccept(id: string): Promise<void>
   socialsRemove(id: string): Promise<void>
 
+  getSync(): Promise<SyncState>
+  /** Richtet den Abgleich neu ein und gibt den Sync-Code zurück. */
+  syncCreate(): Promise<string>
+  /** Verbindet diesen PC mit einem vorhandenen Stand. */
+  syncJoin(code: string): Promise<void>
+  syncCode(): Promise<string>
+  /** Schaltet den Abgleich nur auf diesem PC aus. */
+  syncLeave(): Promise<void>
+  /** Löscht den Stand auf dem Server. */
+  syncErase(): Promise<void>
+  openSharedFolder(): Promise<void>
+
+  /** Design für Launcher und Mods */
+  getTheme(): Promise<Theme>
+  setTheme(theme: Theme): Promise<void>
+
   getUpdateState(): Promise<UpdateState>
   checkForUpdate(): Promise<UpdateState>
   installUpdate(): Promise<void>
@@ -315,6 +337,7 @@ export const API_METHODS = [
   'searchContent', 'installContent', 'installModpack', 'listContent', 'toggleContent', 'removeContent', 'listWorlds',
   'getSocials', 'socialsEnable', 'socialsReconnect', 'socialsHistory', 'socialsRead', 'socialsTyping', 'socialsSend',
   'socialsImage', 'socialsSkin', 'socialsTrust', 'socialsCode', 'socialsAdd', 'socialsAccept', 'socialsRemove',
+  'getSync', 'syncCreate', 'syncJoin', 'syncCode', 'syncLeave', 'syncErase', 'openSharedFolder', 'getTheme', 'setTheme',
   'getUpdateState', 'checkForUpdate', 'installUpdate', 'cancelUpdate',
   'rendererReady', 'openExternal', 'windowMinimize', 'windowToggleMaximize', 'windowClose'
 ] as const satisfies readonly (keyof Api)[]
@@ -334,10 +357,13 @@ export interface Events {
   boot: BootStatus
   loginPhase: LoginPhase
   socials: SocialsState
+  sync: SyncState
+  settings: Settings
+  theme: Theme
 }
 
 export const EVENT_NAMES = [
-  'progress', 'gameState', 'logs', 'notice', 'accounts', 'profiles', 'maximized', 'update', 'boot', 'loginPhase', 'socials'
+  'progress', 'gameState', 'logs', 'notice', 'accounts', 'profiles', 'maximized', 'update', 'boot', 'loginPhase', 'socials', 'sync', 'settings', 'theme'
 ] as const satisfies readonly (keyof Events)[]
 
 export interface Bridge {

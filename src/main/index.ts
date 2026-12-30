@@ -17,8 +17,10 @@ import { syncNavira } from './services/navira.ts'
 import { listProfiles } from './services/profiles.ts'
 import { getSettings, updateSettings } from './services/settings.ts'
 import { initSocials, syncSocials } from './services/socials.ts'
+import { initSync, startSync } from './services/sync.ts'
 import { checkForUpdate, initUpdater } from './services/updater.ts'
-import { createMainWindow, fadeIn, isTrusted, loadMain, openSplash } from './windows.ts'import { setLanguage, t } from '../shared/i18n.ts'
+import { createMainWindow, fadeIn, isTrusted, loadMain, openSplash } from './windows.ts'
+import { setLanguage, t } from '../shared/i18n.ts'
 
 
 const TOKEN_CHECK_MS = 30 * 60_000
@@ -75,8 +77,20 @@ function connectServices(rendererReady: () => void): void {
   setAccountListener((list) => {
     emit('accounts', list)
     syncSocials()
+    startSync()
   })
   initSocials({ state: (s) => emit('socials', s), notice: notify })
+  initSync({
+    state: (s) => emit('sync', s),
+    settings: (s) => {
+      emit('settings', s)
+      syncDiscord()
+      syncSocials()
+    },
+    theme: (a) => emit('theme', a),
+    notice: notify,
+    playing: () => runningCount() > 0
+  })
   initUpdater((s) => emit('update', s), () => getGameStates().length > 0)
   initGame({
     progress: (p) => emit('progress', p),
@@ -122,6 +136,7 @@ async function boot(): Promise<void> {
   await fadeIn(win)
   syncDiscord()
   syncSocials()
+  startSync()
 
   setInterval(() => void refreshExpiring(), TOKEN_CHECK_MS)
   checkForRelease().catch((e: Error) => launcherLog('WARN', t('Versionsprüfung nicht möglich: {0}', e.message)))

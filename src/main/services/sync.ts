@@ -1,0 +1,267 @@
+import { mkdirSync, watch } from 'node:fs'
+import { join } from 'node:path'
+import { THEMES, type Theme } from '../../shared/brand.ts'
+import { t } from '../../shared/i18n.ts'
+import type { Notice, Profile, Settings, SyncState } from '../../shared/types.ts'
+import { delay } from '../core/http.ts'
+import { addSecret, launcherLog } from '../core/log.ts'
+import {
+  applyOptions, changeShared, exportKeys, formatSyncCode, GameLink, harvestOptions, importKeys, loadSyncCode, loadSyncState, newSyncCode, parseSyncCode,
+  readAllShared, readShared, saveSyncCode, saveSyncState, seedOptions, sharedDir, sharesOptions, SyncClient, syncKey, SyncServer, writeAllShared, type Values
+} from '../naviracore/index.ts'
+import { gameDirOf, listProfiles } from './profiles.ts'
+import { getSettings, updateSettings } from './settings.ts'
+import { activeUuid, joinMojang, keyFolder, reconnect } from './socials.ts'
+
+/**
+ * Anbindung an NaviraCORE: Abgleich zwischen PCs, gemeinsames Design und die Leitung zu laufenden Spielen.
+ * Der Ordner naviracore/ ist eine Kopie von launcher/ aus https://github.com/allgame5/NaviraCORE. Änderungen gehören dorthin.
+ */
+
+/** Adresse des Sync-Servers samt Fingerabdruck. Der Server zeigt sie mit „docker compose logs core | grep Adresse“. */
+const CORE_SERVER = process.env.NAVIRA_CORE_SERVER ?? ''
+const CHECK_MS = 60_000
+/** Ein langsamer Server darf den Spielstart nicht aufhalten. */
+const LAUNCH_WAIT_MS = 4000
+/** Alles andere hängt am PC, etwa Arbeitsspeicher, Java oder Fenstergröße. */
+const LAUNCHER_KEYS = ['language', 'minimizeOnLaunch', 'discordPresence', 'showSnapshots', 'fullscreen', 'socials', 'sharedOptions'] as const satisfies readonly (keyof Settings)[]
+const LAUNCHER = 'launcher#'
+
+interface Events {
+  state(s: SyncState): void
+  settings(s: Settings): void
+  theme(a: Theme): void
+  notice(n: Omit<Notice, 'id' | 'time'>): void
+  playing(): boolean
+}
+
+let events: Events
+let client: SyncClient | null = null
+let account = ''
+let askedFor = ''
+const OFF: SyncState = { status: 'off', remote: false, last: null }
+
+/** Meldungen von NaviraCORE aus laufenden Spielen */
+const link = new GameLink({
+  joined: (mods) => launcherLog('INFO', t('Mit dem Spiel verbunden: {0}', Object.entries(mods).map(([id, v]) => `${id} ${v}`).join(', '))),
+  changed: () => {
+    events.theme(getTheme())
+    pokeSync()
+  }
+})
+export const gameEnv = (): Record<string, string> => link.env
+
+export const getSync = (): SyncState => client?.state ?? { ...OFF, status: CORE_SERVER ? 'off' : 'unavailable' }
+
+/** Der Code darf in keinem Log auftauchen. */
+function codeOf(uuid: string): string | null {
+  const code = loadSyncCode(uuid)
+  if (code) {
+    addSecret(code)
+    addSecret(formatSyncCode(code))
+  }
+  return code
+}
+
+// ---------------------------------------------------------------- Werte auf diesem PC
+
+function socialsKeys(uuid: string): Values {
+  try {
+    return exportKeys(keyFolder(uuid))
+  } catch (e) {
+    launcherLog('WARN', `Sync: ${(e as Error).message}`)
+    return {}
+  }
+}
+
+function readLocal(uuid: string): Values {
+  const settings = getSettings()
+  return {
+    ...readAllShared(),
+    ...socialsKeys(uuid),
+    ...Object.fromEntries(LAUNCHER_KEYS.map((k) => [LAUNCHER + k, settings[k]]))
+  }
+}
+
+function writeLocal(uuid: string, values: Values): string[] {
+  const rest = Object.fromEntries(Object.entries(values).filter(([id]) => id.includes('.json#')))
+  const held = writeAllShared(rest)
+  const launcher: Partial<Settings> = {}
+  const socials: Values = {}
+  for (const [id, v] of Object.entries(values)) {
+    if (id in rest) continue
+    const key = LAUNCHER_KEYS.find((k) => LAUNCHER + k === id)
+    if (key && typeof v === typeof getSettings()[key]) Object.assign(launcher, { [key]: v })
+    else if (id.startsWith('socials#')) socials[id] = v
+    // Werte einer neueren Launcher-Version bleiben unangetastet im gemeinsamen Stand.
+    else held.push(id)
+  }
+  if (Object.keys(launcher).length) events.settings(updateSettings(launcher))
+  if (Object.keys(socials).length) {
+    // Die Mod liest ihren Schlüssel nur beim Start. Ein Wechsel mitten im Spiel würde sie durcheinanderbringen.
+    if (events.playing()) held.push(...Object.keys(socials))
+    else {
+      try {
+        if (importKeys(keyFolder(uuid), socials)) reconnect()
+      } catch (e) {
+        launcherLog('WARN', `Sync: ${(e as Error).message}`)
+        held.push(...Object.keys(socials))
+      }
+    }
+  }
+  return held
+}
+
+// ---------------------------------------------------------------- Verbindung
+
+export function initSync(e: Events): void {
+  events = e
+  setInterval(pokeSync, CHECK_MS).unref()
+  link.start().catch((err: Error) => launcherLog('WARN', `NaviraCORE: ${err.message}`))
+  watchFolder()
+}
+
+export const pokeSync = (): void => client?.poke()
+
+// ---------------------------------------------------------------- Aussehen
+
+export function getTheme(): Theme {
+  const { theme } = readShared('design.json')
+  return typeof theme === 'string' && Object.hasOwn(THEMES, theme) ? (theme as Theme) : 'winter'
+}
+
+export function setTheme(theme: Theme): void {
+  if (!Object.hasOwn(THEMES, theme)) throw new Error(t('Dieses Design gibt es nicht.'))
+  changeShared('design.json', { theme })
+  events.theme(theme)
+  pokeSync()
+}
+
+/** Verbindet oder trennt, je nach Anmeldung. */
+export function startSync(): void {
+  const uuid = activeUuid()
+  if (uuid === account) return
+  client?.close()
+  client = null
+  account = uuid
+  if (!uuid || !CORE_SERVER) return events.state(getSync())
+  client = new SyncClient({
+    server: new SyncServer(CORE_SERVER),
+    uuid,
+    login: (serverId) => joinMojang(serverId, !!process.env.NAVIRA_CORE_SERVER?.startsWith('localhost')),
+    key: () => {
+      const code = codeOf(uuid)
+      return code ? syncKey(code, uuid) : null
+    },
+    load: loadSyncState,
+    save: saveSyncState,
+    readLocal: () => readLocal(uuid),
+    writeLocal: (values) => writeLocal(uuid, values),
+    state: (s) => {
+      events.state(s)
+      if (s.status !== 'setup' || !s.remote || askedFor === uuid) return
+      askedFor = uuid
+      events.notice({ kind: 'info', title: t('Deine Einstellungen liegen bereit'), body: t('Gib unter Einstellungen → Sync deinen Sync-Code ein, dann ist hier alles wie auf deinem anderen PC.') })
+    },
+    erased: () => {
+      saveSyncCode(uuid, null, CORE_SERVER)
+      askedFor = uuid
+      events.notice({ kind: 'info', title: t('Sync ist aus'), body: t('Die Daten auf dem Server wurden gelöscht. Auf diesem PC bleibt alles, wie es ist.') })
+      void client?.run()
+    },
+    warn: (text) => launcherLog('WARN', `Sync: ${text}`)
+  })
+  client.connect()
+}
+
+/** Bemerkt sofort, wenn eine Mod etwas in den gemeinsamen Ordner schreibt. */
+function watchFolder(): void {
+  const changed = (): void => {
+    events.theme(getTheme())
+    pokeSync()
+  }
+  try {
+    mkdirSync(join(sharedDir(), 'mods'), { recursive: true })
+    for (const dir of [sharedDir(), join(sharedDir(), 'mods')]) watch(dir, changed).on('error', () => {})
+  } catch (e) {
+    // Ohne Beobachtung greift die Prüfung jede Minute.
+    launcherLog('WARN', `Sync: ${(e as Error).message}`)
+  }
+}
+
+function connected(): SyncClient {
+  if (!client?.connected) throw new Error(t('Der Sync-Server ist gerade nicht erreichbar.'))
+  return client
+}
+
+export async function createSync(): Promise<string> {
+  const c = connected()
+  if (c.remote.rev > 0) throw new Error(t('Auf dem Server liegen schon Einstellungen. Gib deinen Sync-Code ein oder lösche sie zuerst.'))
+  const code = newSyncCode()
+  saveSyncCode(account, code, CORE_SERVER)
+  await c.run()
+  return formatSyncCode(code)
+}
+
+export async function joinSync(input: string): Promise<void> {
+  const c = connected()
+  const code = parseSyncCode(input)
+  if (!code) throw new Error(t('Der Sync-Code ist nicht vollständig oder enthält einen Tippfehler.'))
+  if (syncKey(code, account).kid !== c.remote.kid) throw new Error(t('Dieser Sync-Code gehört nicht zu diesem Minecraft-Account.'))
+  saveSyncCode(account, code, CORE_SERVER)
+  await c.run()
+}
+
+export function showCode(): string {
+  const code = codeOf(account)
+  if (!code) throw new Error(t('Auf diesem PC ist kein Sync-Code gespeichert.'))
+  return formatSyncCode(code)
+}
+
+export async function leaveSync(): Promise<void> {
+  saveSyncCode(account, null, CORE_SERVER)
+  saveSyncState(null)
+  await client?.run()
+}
+
+export async function eraseSync(): Promise<void> {
+  await connected().erase()
+  await leaveSync()
+}
+
+/** Ein neuer Schlüssel würde den vorhandenen verdrängen, der noch auf den Sync-Code wartet. */
+export function assertNoWaitingKey(): void {
+  if (client?.state.remote && !codeOf(account)) {
+    throw new Error(t('Du hast schon einen Schlüssel auf einem anderen PC. Gib zuerst unter Einstellungen → Sync deinen Sync-Code ein.'))
+  }
+}
+
+// ---------------------------------------------------------------- Minecraft
+
+/** Modpacks bringen eigene Einstellungen mit, eigene Spielordner gehören dem Nutzer. */
+const shares = (p: Profile): boolean => getSettings().sharedOptions && !p.pack && !p.gameDir && sharesOptions(p.mcVersion)
+
+const careful = (work: () => void): void => {
+  try {
+    work()
+  } catch (e) {
+    launcherLog('WARN', t('Minecraft-Einstellungen nicht abgeglichen: {0}', (e as Error).message))
+  }
+}
+
+export async function beforeGame(profile: Profile): Promise<void> {
+  if (client?.connected) await Promise.race([client.run(), delay(LAUNCH_WAIT_MS)])
+  if (!shares(profile)) return
+  careful(() => {
+    const dir = gameDirOf(profile)
+    harvestOptions(dir)
+    const recent = listProfiles().filter(shares).sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0))
+    recent.some((p) => seedOptions(gameDirOf(p)))
+    applyOptions(dir)
+  })
+}
+
+export function afterGame(profile: Profile): void {
+  if (shares(profile)) careful(() => harvestOptions(gameDirOf(profile)))
+  pokeSync()
+}

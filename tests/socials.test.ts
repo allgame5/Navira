@@ -12,6 +12,7 @@ import { IMAGE_AAD, openSealed, seal, SocialsVault } from '../src/main/core/soci
 const VECTORS = new URL('data/socials-vectors.json', import.meta.url)
 const v = (existsSync(VECTORS) ? JSON.parse(readFileSync(VECTORS, 'utf8')) : {}) as Record<string, string> & { bTrusted: object }
 const folder = (): string => mkdtempSync(join(tmpdir(), 'navira-socials-'))
+process.env.NAVIRA_SHARED_DIR = folder()
 
 function modVault(): SocialsVault {
   const dir = folder()

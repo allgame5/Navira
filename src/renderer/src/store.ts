@@ -1,8 +1,9 @@
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
 import type {
-  Account, GameState, SocialsState, LogLine, LoginPhase, McVersion, Notice, Profile, Progress, Settings, SystemInfo, UpdateState
+  Account, GameState, SocialsState, LogLine, LoginPhase, McVersion, Notice, Profile, Progress, Settings, SyncState, SystemInfo, UpdateState
 } from '../../shared/types.ts'
+import { THEMES, type Theme } from '../../shared/brand.ts'
 import { setLanguage, t } from '../../shared/i18n.ts'
 
 export type View = 'home' | 'instances' | 'versions' | 'browse' | 'stats' | 'settings'
@@ -34,6 +35,8 @@ interface State {
   toasts: Notice[]
   maximized: boolean
   socials: SocialsState | null
+  sync: SyncState | null
+  theme: Theme
   socialsOpen: boolean
   /** Freund, dessen Verlauf offen ist */
   socialsFriend: string | null
@@ -61,6 +64,8 @@ export const useStore = create<State>(() => ({
   toasts: [],
   maximized: false,
   socials: null,
+  sync: null,
+  theme: 'winter',
   socialsOpen: false,
   socialsFriend: null
 }))
@@ -130,6 +135,17 @@ function applyLanguage(settings: Settings): void {
   document.documentElement.lang = settings.language
 }
 
+function applyTheme(theme: Theme): void {
+  const [area, hover, bright] = THEMES[theme]
+  const { style } = document.documentElement
+  style.setProperty('--color-accent', area)
+  style.setProperty('--color-accent-hover', hover)
+  style.setProperty('--color-accent-bright', bright)
+  set({ theme })
+}
+
+export const chooseTheme = (theme: Theme): Promise<boolean> => attempt(t('Design nicht gespeichert'), () => api.setTheme(theme))
+
 export async function saveSettings(patch: Partial<Settings>): Promise<void> {
   await attempt(t('Einstellung nicht gespeichert'), async () => {
     const settings = await api.updateSettings(patch)
@@ -186,16 +202,23 @@ export async function init(): Promise<void> {
   on('update', (update) => set({ update }))
   on('profiles', (profiles) => set({ profiles }))
   on('socials', (socials) => set({ socials }))
+  on('sync', (sync) => set({ sync }))
+  on('settings', (settings) => {
+    applyLanguage(settings)
+    set({ settings })
+  })
+  on('theme', applyTheme)
   on('maximized', (maximized) => set({ maximized }))
 
   await attempt(t('Launcher konnte nicht vollständig laden'), async () => {
-    const [profiles, settings, system, accounts, games, logs, update, socials] = await Promise.all([
-      api.listProfiles(), api.getSettings(), api.getSystemInfo(), api.listAccounts(), api.getGameStates(), api.getLogs(), api.getUpdateState(), api.getSocials()
+    const [profiles, settings, system, accounts, games, logs, update, socials, sync, theme] = await Promise.all([
+      api.listProfiles(), api.getSettings(), api.getSystemInfo(), api.listAccounts(), api.getGameStates(), api.getLogs(), api.getUpdateState(), api.getSocials(), api.getSync(), api.getTheme()
     ])
     applyLanguage(settings)
+    applyTheme(theme)
     // Während des Ladens können schon Zeilen per Ereignis angekommen sein.
     const known = new Set(logs.map((l) => l.id))
-    set((s) => ({ profiles, settings, system, accounts, update, socials, logs: [...logs, ...s.logs.filter((l) => !known.has(l.id))], games: Object.fromEntries(games.map((g) => [g.key, g])) }))
+    set((s) => ({ profiles, settings, system, accounts, update, socials, sync, logs: [...logs, ...s.logs.filter((l) => !known.has(l.id))], games: Object.fromEntries(games.map((g) => [g.key, g])) }))
   })
   set({ ready: true })
   void api.rendererReady()

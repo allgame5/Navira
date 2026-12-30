@@ -5,9 +5,10 @@ import {
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { t } from '../../shared/i18n.ts'
+import { readFormerKeys, readKey, writeKey } from '../naviracore/index.ts'
 
 /**
- * Dieselbe Verschlüsselung wie in der Mod NaviraSOCIALS (core/Crypto.java und core/Vault.java):
+ * Dieselbe Verschlüsselung wie in der Mod NaviraCORE (crypto/Crypto.java und crypto/MessageKeys.java):
  * X25519, HKDF-SHA256 und AES-256-GCM. Jede Abweichung würde heißen, dass sich Mod und Launcher nicht mehr lesen können.
  */
 const VERSION = 2
@@ -45,7 +46,8 @@ type Trusted = Record<string, string[]>
 /** Eigener Schlüssel und bestätigte Schlüssel der Freunde, im selben Ordner wie bei der Mod. */
 export class SocialsVault {
   readonly publicKey: string
-  readonly #secret: KeyObject
+  /** Öffentlicher → geheimer Schlüssel, der aktuelle und die früheren */
+  readonly #own = new Map<string, KeyObject>()
   readonly #trustedFile: string
   readonly #chatKeys = new Map<string, Buffer>()
   #trusted: Trusted = {}
@@ -56,22 +58,17 @@ export class SocialsVault {
   static create(dir: string): void {
     mkdirSync(dir, { recursive: true, mode: 0o700 })
     const { privateKey, publicKey } = generateKeyPairSync('x25519')
-    const content = {
-      hinweis: 'Geheim! Wer diese Datei hat, kann deine Nachrichten lesen.',
-      secret: b64(privateKey.export({ format: 'der', type: 'pkcs8' })),
-      public: b64(rawPublic(publicKey))
-    }
-    writeFileSync(join(dir, 'identity.json'), JSON.stringify(content, null, 2), { flag: 'wx', mode: 0o600 })
+    if (SocialsVault.exists(dir)) throw new Error('EEXIST: Es gibt schon einen Schlüssel')
+    writeKey(dir, { secret: b64(privateKey.export({ format: 'der', type: 'pkcs8' })), public: b64(rawPublic(publicKey)) })
   }
 
   constructor(dir: string) {
     const file = join(dir, 'identity.json')
     this.#trustedFile = join(dir, 'trusted.json')
     try {
-      const o = JSON.parse(readFileSync(file, 'utf8')) as { secret: string; public: string }
-      this.#secret = createPrivateKey({ key: unb64(o.secret), format: 'der', type: 'pkcs8' })
-      this.publicKey = o.public
-      if (b64(rawPublic(createPublicKey(this.#secret))) !== o.public) throw new Error('Schlüssel passen nicht zusammen')
+      const mine = readKey(dir)
+      for (const k of [...readFormerKeys(dir), mine]) this.#own.set(k.public, createPrivateKey({ key: unb64(k.secret), format: 'der', type: 'pkcs8' }))
+      this.publicKey = mine.public
     } catch (e) {
       throw new Error(t('Die Schlüsseldatei von NaviraSocials ist beschädigt: {0}', file), { cause: e })
     }
@@ -98,12 +95,12 @@ export class SocialsVault {
 
   isCurrent = (person: string, key: string): boolean => !!key && this.#trusted[person]?.at(-1) === key
 
-  #chatKey(other: string): Buffer {
-    let key = this.#chatKeys.get(other)
+  #chatKey(other: string, mine = this.publicKey): Buffer {
+    let key = this.#chatKeys.get(`${mine}|${other}`)
     if (!key) {
-      const shared = diffieHellman({ privateKey: this.#secret, publicKey: fromRaw(unb64(other)) })
-      key = Buffer.from(hkdfSync('sha256', shared, Buffer.alloc(32), `navirasocials chat v2|${sorted(this.publicKey, other)}`, 32))
-      this.#chatKeys.set(other, key)
+      const shared = diffieHellman({ privateKey: this.#own.get(mine)!, publicKey: fromRaw(unb64(other)) })
+      key = Buffer.from(hkdfSync('sha256', shared, Buffer.alloc(32), `navirasocials chat v2|${sorted(mine, other)}`, 32))
+      this.#chatKeys.set(`${mine}|${other}`, key)
     }
     return key
   }
@@ -129,10 +126,11 @@ export class SocialsVault {
       const sender = b64(raw.subarray(1, 1 + KEY))
       const receiver = b64(raw.subarray(1 + KEY, HEAD))
       const other = own ? receiver : sender
-      if ((own ? sender : receiver) !== this.publicKey) return null
+      const mine = own ? sender : receiver
+      if (!this.#own.has(mine)) return null
       if (!this.#trusted[own ? to : from]?.includes(other)) return null
       const head = raw.subarray(0, HEAD)
-      const o = JSON.parse(openSealed(this.#chatKey(other), this.#bind(from, to, image, head), raw.subarray(HEAD)).toString('utf8')) as { t: string; k?: string }
+      const o = JSON.parse(openSealed(this.#chatKey(other, mine), this.#bind(from, to, image, head), raw.subarray(HEAD)).toString('utf8')) as { t: string; k?: string }
       return { text: String(o.t).replace(CLEAN, (c) => (c === '\n' ? c : '')).slice(0, 1000), imageKey: String(o.k ?? '') }
     } catch {
       return null

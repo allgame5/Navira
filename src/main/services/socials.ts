@@ -47,13 +47,13 @@ const publish = (patch: Partial<typeof state> = {}): void => {
 const dashed = (uuid: string): string => uuid.replaceAll('-', '').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')
 
 /** Derselbe Ordner wie bei der Mod, damit Spiel und Launcher denselben Schlüssel benutzen. */
-function keyFolder(uuid: string): string {
+export function keyFolder(uuid: string): string {
   const now = join(homedir(), '.navirasocials')
   const before = join(homedir(), '.navirasozials')
   return join(!existsSync(now) && existsSync(before) ? before : now, dashed(uuid))
 }
 
-const activeUuid = (): string => listAccounts().find((a) => a.active && !a.loginError)?.uuid ?? ''
+export const activeUuid = (): string => listAccounts().find((a) => a.active && !a.loginError)?.uuid ?? ''
 
 /** Verbindet, trennt oder wechselt den Account, je nach Einstellung und Anmeldung. */
 export function syncSocials(): void {
@@ -143,18 +143,24 @@ const send = (o: Raw): boolean => {
 }
 
 /** Meldet sich an wie die Mod: Das Zugriffstoken geht nur an Mojang, der Server fragt dort nach. */
-async function authenticate(socket: WebSocket, nonce: string, offline: boolean): Promise<void> {
+/** Bestätigt eine Server-ID bei Mojang, wie beim Betreten eines Minecraft-Servers. */
+export async function joinMojang(serverId: string, offline = false): Promise<string> {
   const session = await activeSession()
   if (!offline) {
     const res = await fetch('https://sessionserver.mojang.com/session/minecraft/join', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ accessToken: session.accessToken, selectedProfile: session.uuid.replaceAll('-', ''), serverId: loginHash(nonce, SERVER_PIN) }),
+      body: JSON.stringify({ accessToken: session.accessToken, selectedProfile: session.uuid.replaceAll('-', ''), serverId }),
       signal: AbortSignal.timeout(REQUEST_MS)
     })
     if (!res.ok) throw new Error(t('Minecraft hat die Anmeldung nicht bestätigt.'))
   }
-  if (ws === socket && vault) send({ t: 'auth', v: PROTOCOL, name: session.name, key: vault.publicKey })
+  return session.name
+}
+
+async function authenticate(socket: WebSocket, nonce: string, offline: boolean): Promise<void> {
+  const name = await joinMojang(loginHash(nonce, SERVER_PIN), offline)
+  if (ws === socket && vault) send({ t: 'auth', v: PROTOCOL, name, key: vault.publicKey })
 }
 
 const list = (value: unknown): Raw[] => (Array.isArray(value) ? (value as Raw[]) : [])

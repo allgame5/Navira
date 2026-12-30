@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import { MS_AUTHORITY, MS_REDIRECT_URI } from './auth-config.ts'import { getLanguage, t } from '../../shared/i18n.ts'
+import { MS_AUTHORITY, MS_REDIRECT_URI } from './auth-config.ts'
+import { getLanguage, t } from '../../shared/i18n.ts'
 
 const SCOPE = 'XboxLive.signin offline_access'
 const LOGIN_TIMEOUT_MS = 5 * 60_000

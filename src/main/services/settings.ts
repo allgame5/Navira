@@ -17,6 +17,7 @@ const defaults = (): Settings => ({
   showSnapshots: false,
   language: new Intl.NumberFormat().resolvedOptions().locale.startsWith('de') ? 'de' : 'en',
   socials: true,
+  sharedOptions: true,
   activeProfileId: null,
   lastSeenRelease: null
 })

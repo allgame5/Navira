@@ -273,7 +273,7 @@ function Offline({ socials }: { socials: SocialsState }) {
           <MessageCircle size={30} className="mx-auto mb-4 text-accent-bright" />
           <h2 className="text-xl font-extrabold text-ink">NaviraSocials</h2>
           <p className="mt-2">{t('Schreib deinen Freunden direkt aus dem Launcher. Auf diesem PC wird dafür ein geheimer Schlüssel angelegt, den auch die Mod benutzt.')}</p>
-          <p className="mt-2">{t('Nutzt du NaviraSocials schon auf einem anderen PC, kopiere zuerst dessen Ordner .navirasocials hierher. Sonst ersetzt der neue Schlüssel den alten, und bisherige Nachrichten sind hier nicht lesbar.')}</p>
+          <p className="mt-2">{t('Nutzt du NaviraSocials schon auf einem anderen PC, richte dort zuerst unter Einstellungen → Sync den Abgleich ein und gib den Sync-Code hier ein. Sonst ersetzt der neue Schlüssel den alten.')}</p>
           <Button variant="primary" className="mt-5" onClick={() => attempt(t('NaviraSocials nicht aktiviert'), () => api.socialsEnable())}>{t('NaviraSocials aktivieren')}</Button>
         </div>
       </Empty>

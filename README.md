@@ -83,6 +83,13 @@ Der Launcher spricht dasselbe Protokoll wie die Mod und benutzt denselben Schlü
 Fingerabdruck des Servers stehen in `src/main/services/socials.ts` und müssen zu `default_server` der Mod passen.
 Zum Testen gegen einen lokalen Server die Umgebungsvariable `NAVIRA_SOCIALS_SERVER` setzen.
 
+## NaviraCORE
+
+Der Launcher hält über [NaviraCORE](https://github.com/allgame5/NaviraCORE) Einstellungen, Design und Schlüssel mit den Mods
+und mit anderen PCs gleich. `src/main/naviracore/` ist eine Kopie des Ordners `launcher/` von dort, Änderungen gehören in
+jenes Repository. Die Anbindung steht in `src/main/services/sync.ts`, dort gehört auch die Adresse des Sync-Servers hinein
+(`CORE_SERVER`). Zum Testen gegen einen lokalen Server `NAVIRA_CORE_SERVER=localhost:8080` setzen.
+
 ## Aufbau
 
 ```

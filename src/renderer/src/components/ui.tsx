@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { X } from 'lucide-react'
-import type { Account } from '../../../shared/types.ts'import { t } from '../../../shared/i18n.ts'
+import type { Account } from '../../../shared/types.ts'
+import { t } from '../../../shared/i18n.ts'
 
 
 type Variant = 'primary' | 'soft' | 'danger'
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-accent text-white hover:bg-[#3d7dfa]',
+  primary: 'bg-accent text-white hover:bg-accent-hover',
   soft: 'rim bg-white/10 text-ink hover:bg-white/18',
   danger: 'bg-danger/12 text-danger hover:bg-danger/20'
 }

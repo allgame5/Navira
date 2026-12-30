@@ -11,6 +11,7 @@ import { installModpack } from './modpack.ts'
 import { updateNaviraMods } from './navira.ts'
 import { gameDirOf, getProfile, recordSession } from './profiles.ts'
 import { clampRam, getSettings } from './settings.ts'
+import { afterGame, beforeGame, gameEnv } from './sync.ts'
 import { t } from '../../shared/i18n.ts'
 
 export interface GameEvents {
@@ -132,6 +133,8 @@ export const launch = (id: string): Promise<void> => {
       report(t('Navira-Mods werden geprüft'))
       await updateNaviraMods(profile, signal)
     }
+    report(t('Einstellungen werden abgeglichen'))
+    await beforeGame(profile)
     // Nach einem langen Download erneut holen, damit das Token beim Start sicher gültig ist.
     const session = await activeSession()
     signal.throwIfAborted()
@@ -153,6 +156,7 @@ async function start(profile: Profile, installation: Installation, session: Awai
   })
   const child = spawn(windowlessJava(installation.javaPath), [...jvm, mainClass, ...game], {
     cwd: gameDir,
+    env: { ...process.env, ...gameEnv() },
     stdio: ['ignore', 'pipe', 'pipe']
   })
   await new Promise<void>((resolve, reject) => {
@@ -181,6 +185,7 @@ async function start(profile: Profile, installation: Installation, session: Awai
 async function finish(profile: Profile, startedAt: number, code: number | null): Promise<void> {
   const stopped = running.get(profile.id)?.stopped ?? false
   running.delete(profile.id)
+  afterGame(profile)
   const crashed = code !== 0 && !stopped
   launcherLog(crashed ? 'ERROR' : 'INFO', t('{0} beendet (Code {1})', profile.name, code ?? 'unbekannt'))
   recordSession({

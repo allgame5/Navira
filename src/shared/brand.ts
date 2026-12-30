@@ -1,6 +1,19 @@
 export const APP_NAME = 'Navira Launcher'
 
 /**
+ * Designs für Launcher und Mods: Fläche, Fläche unter der Maus, Schrift auf dunklem Grund.
+ * Dieselben Namen und Farben stehen in NaviraMENUS (Theme) und NaviraSOCIALS (Ui.THEMES).
+ */
+export const THEMES = {
+  winter: ['#2f6fed', '#3d7dfa', '#5b93ff'],
+  autumn: ['#d9502e', '#e8623f', '#ff9064'],
+  bamboo: ['#2f9246', '#3ba554', '#6bd583'],
+  coral: ['#8a4fe0', '#9a62ee', '#be94ff'],
+  city: ['#128a9c', '#1a9eb2', '#4fd6e8']
+} as const satisfies Record<string, readonly [string, string, string]>
+export type Theme = keyof typeof THEMES
+
+/**
  * Logo-Konzept: ein „N“ aus zwei Säulen auf verschiedener Höhe (das N von Navira),
  * verbunden durch eine helle Stufe. Einzige Quelle für Oberfläche, Ladescreen und App-Icon.
  */

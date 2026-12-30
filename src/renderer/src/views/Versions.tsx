@@ -4,7 +4,8 @@ import { LOADER_NAMES } from '../../../shared/types.ts'
 import { Button, Empty, IconButton, Page, Segmented } from '../components/ui.tsx'
 import { ProgressCard } from '../components/ProgressCard.tsx'
 import { formatDate } from '../format.ts'
-import { api, attempt, loadVersions, openDialog, saveSettings, useStore } from '../store.ts'import { t } from '../../../shared/i18n.ts'
+import { api, attempt, loadVersions, openDialog, saveSettings, useStore } from '../store.ts'
+import { t } from '../../../shared/i18n.ts'
 
 
 type Filter = 'release' | 'snapshot' | 'old' | 'installed'

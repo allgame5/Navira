@@ -30,6 +30,7 @@ export function upgradeProfile(p: Profile & { fabricVersion?: string | null }): 
     favorite: p.favorite ?? p.lastPlayed !== null,
     navira: p.navira ?? null,
     pack: p.pack ?? null,
+    importedFrom: p.importedFrom ?? null,
     image: REPLACED_IMAGES[p.image] ?? p.image,
     subtitle: p.image === 'preset:frost' && p.subtitle === OLD_FROST_TEXT ? CITY_TEXT : p.subtitle
   }
@@ -70,7 +71,7 @@ function sanitize(input: ProfileInput): ProfileInput {
 }
 
 export const newProfile = (input: ProfileInput, extra: Partial<Profile> = {}): Profile => ({
-  ...sanitize(input), id: randomUUID(), favorite: false, navira: null, pack: null, createdAt: Date.now(), lastPlayed: null, playTimeSec: 0, ...extra
+  ...sanitize(input), id: randomUUID(), favorite: false, navira: null, pack: null, importedFrom: null, createdAt: Date.now(), lastPlayed: null, playTimeSec: 0, ...extra
 })
 
 export function addProfile(profile: Profile): Profile {

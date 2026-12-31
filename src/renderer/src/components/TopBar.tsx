@@ -144,7 +144,7 @@ export function TopBar() {
   const view = useStore((s) => s.view)
   return (
     <header className="drag relative z-30 flex h-18 shrink-0 items-center pr-5 pl-9">
-      <div className="flex items-center gap-2.5 pl-1">
+      <div className="flex items-center gap-2.5">
         <Logo />
         <span className="text-lg font-bold tracking-tight">{APP_NAME}</span>
       </div>

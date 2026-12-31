@@ -31,7 +31,7 @@ export function Home() {
   }
 
   return (
-    <div className="flex h-full flex-col px-11 pb-9" onWheel={wheel}>
+    <div className="flex h-full flex-col px-9 pb-9" onWheel={wheel}>
       <section className="flex min-h-0 flex-1 flex-col justify-end pb-9">
         {active ? (
           <div key={active.id} className="animate-rise max-w-2xl">

@@ -47,7 +47,7 @@ function PlayChart({ sessions }: { sessions: PlaySession[] }) {
     <figure className="glass rounded-2xl p-6">
       <figcaption className="mb-5 font-bold">{t('Spielzeit pro Tag, letzte {0} Tage', DAYS)}</figcaption>
       <div className="flex gap-3">
-        <div className="flex h-44 w-14 flex-col justify-between text-right text-xs text-muted tabular-nums">
+        <div className="-my-1.5 flex h-47 w-14 flex-col justify-between text-right text-xs text-muted tabular-nums">
           {[1, 0.5, 0].map((f) => <span key={f} className="leading-none">{max * f >= 60 ? t('{0} Std.', (max * f) / 60) : t('{0} Min.', max * f)}</span>)}
         </div>
         <div className="relative h-44 flex-1">
@@ -104,7 +104,7 @@ function Overview() {
     [t('Längste Sitzung'), formatDuration(Math.max(...sessions.map((s) => s.durationSec)))]
   ]
   return (
-    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
+    <div className="scroll-page space-y-4">
       <dl className="glass grid grid-cols-3 rounded-2xl p-6">
         {facts.map(([label, value]) => (
           <div key={label}>

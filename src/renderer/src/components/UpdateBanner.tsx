@@ -22,7 +22,7 @@ export function UpdateBanner() {
     : status === 'ready' ? t('Wird spätestens beim Beenden installiert.') : (message ?? notes.split('\n')[0])
 
   return (
-    <aside aria-label="Launcher-Update" className="glass animate-rise relative z-20 mx-8 mb-2 shrink-0 overflow-hidden rounded-2xl">
+    <aside aria-label="Launcher-Update" className="glass animate-rise relative z-20 mx-9 mb-3 shrink-0 overflow-hidden rounded-2xl">
       <div className="flex items-center gap-4 py-2.5 pr-3 pl-4">
         <ArrowDownToLine size={18} className="shrink-0 text-accent-bright" />
         <p className="min-w-0 flex-1 truncate text-sm">

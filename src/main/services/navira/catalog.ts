@@ -30,11 +30,24 @@ export interface CatalogFile {
   sha1?: string
   sha256?: string
   size: number
+  /** Liegt bei, ist aber am Anfang ausgeschaltet */
+  disabled?: boolean
+}
+
+/** Voreinstellungen aus dem Katalog. Sie gelten nur am Anfang, danach zählt, was der Nutzer einstellt. */
+export interface Preset {
+  ramMb?: number
+  jvmArgs?: string
+  /** Zeilen der options.txt */
+  options?: Record<string, string>
+  /** Einstellungen der Mods */
+  files?: { path: string; text: string }[]
 }
 
 export interface InstanceManifest extends Omit<CatalogEntry, 'mods'> {
   loaderVersion: string | null
   files: CatalogFile[]
+  preset?: Preset
 }
 
 const isText = (...values: unknown[]): boolean => values.every((v) => typeof v === 'string' && v !== '')
@@ -50,6 +63,17 @@ function validFile(f: any): boolean {
   return trusted && /^(mods\/[^\\/:*?"<>|]+\.jar|(resourcepacks|shaderpacks)\/[^\\/:*?"<>|]+\.zip)$/.test(f.path)
 }
 
+function validPreset(p: any): boolean {
+  if (p === undefined) return true
+  if (!p || typeof p !== 'object') return false
+  const options = Object.entries(p.options ?? {})
+  return (p.ramMb === undefined || (Number.isSafeInteger(p.ramMb) && p.ramMb >= 1024)) &&
+    (p.jvmArgs === undefined || (typeof p.jvmArgs === 'string' && p.jvmArgs.split(/\s+/).every((a: string) => !a || /^-(XX:|D)/.test(a)))) &&
+    options.every(([k, v]) => /^[\w.:-]+$/.test(k) && typeof v === 'string' && !/[\r\n]/.test(v)) &&
+    (p.files === undefined || (Array.isArray(p.files) && p.files.every((f: any) =>
+      typeof f?.text === 'string' && typeof f.path === 'string' && !f.path.includes('..') && /^config\/[\w./ -]+\.(json5?|jsonc|toml|properties|cfg|conf|ya?ml|txt)$/.test(f.path))))
+}
+
 /** Übernimmt nur vollständige Einträge, damit ein Fehler im Katalog den Launcher nicht stört. */
 export function parseCatalog(data: unknown): CatalogEntry[] {
   const o = data as { format?: unknown; instances?: unknown } | null
@@ -61,7 +85,7 @@ export function parseCatalog(data: unknown): CatalogEntry[] {
 
 export function parseManifest(text: string): InstanceManifest {
   const o = JSON.parse(text) as InstanceManifest & { format?: unknown }
-  if (o.format !== 1 || !validHead(o) || !Array.isArray(o.files) || !o.files.every(validFile)) throw new Error(t('Diese Instanz versteht der Launcher nicht. Vielleicht braucht er ein Update.'))
+  if (o.format !== 1 || !validHead(o) || !Array.isArray(o.files) || !o.files.every(validFile) || !validPreset(o.preset)) throw new Error(t('Diese Instanz versteht der Launcher nicht. Vielleicht braucht er ein Update.'))
   return { ...o, loaderVersion: o.loaderVersion ?? null, revision: createHash('sha256').update(text).digest('hex') }
 }
 

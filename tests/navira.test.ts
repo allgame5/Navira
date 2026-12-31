@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -62,6 +62,38 @@ test('Aktualisieren lädt nur Geändertes und lässt fremde und abgeschaltete Mo
   await assert.rejects(applyManifest(dir, first, { download: async () => { throw new Error('offline') } }))
   assert.deepEqual(mods(), ['api-2.jar', 'eigene.jar', 'menus.jar.disabled', 'neu.jar'])
   assert.equal((await readState(dir)).revision, second.revision)
+})
+
+test('Voreinstellungen gelten am Anfang, danach zählt der Nutzer', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'navira-instance-'))
+  const download = async (tasks: DownloadTask[]): Promise<number> => { tasks.forEach((t) => { mkdirSync(dirname(t.path), { recursive: true }); writeFileSync(t.path, 'x') }); return 0 }
+  const version = (text: string, extra: object[] = []): InstanceManifest => parseManifest(JSON.stringify({
+    format: 1, ...head, loaderVersion: null, files: [file('a', 'a.jar'), { ...file('zoom', 'zoom.jar'), disabled: true }],
+    preset: { ramMb: 4096, jvmArgs: '-XX:+UseZGC', options: { 'key_key.sprint': 'key.keyboard.r' }, files: [{ path: 'config/a.json', text }, ...extra] }
+  }))
+  const read = (path: string): string => readFileSync(join(dir, path), 'utf8')
+
+  await applyManifest(dir, version('1'), { download })
+  assert.deepEqual(readdirSync(join(dir, 'mods')).sort(), ['a.jar', 'zoom.jar.disabled'])
+  assert.deepEqual((await readState(dir)).options, { 'key_key.sprint': 'key.keyboard.r' })
+  // Unverändert: Die neue Vorgabe kommt an.
+  await applyManifest(dir, version('2'), { download })
+  assert.equal(read('config/a.json'), '2')
+  // Selbst geändert und eingeschaltet: bleibt so, Neues kommt trotzdem dazu.
+  writeFileSync(join(dir, 'config', 'a.json'), 'eigen')
+  renameSync(join(dir, 'mods', 'zoom.jar.disabled'), join(dir, 'mods', 'zoom.jar'))
+  await applyManifest(dir, version('3', [{ path: 'config/b/neu.toml', text: 'n' }]), { download })
+  assert.deepEqual([read('config/a.json'), read('config/b/neu.toml')], ['eigen', 'n'])
+  assert.deepEqual(readdirSync(join(dir, 'mods')).sort(), ['a.jar', 'zoom.jar'])
+})
+
+test('Voreinstellungen: nichts außerhalb von config, keine fremden Java-Argumente', () => {
+  const check = (preset: object) => () => parseManifest(JSON.stringify({ format: 1, ...head, loaderVersion: null, files: [], preset }))
+  assert.doesNotThrow(check({}))
+  for (const bad of [
+    { files: [{ path: 'config/../x.json', text: '' }] }, { files: [{ path: 'mods/x.txt', text: '' }] }, { files: [{ path: 'config/x.exe', text: '' }] },
+    { jvmArgs: '-javaagent:x.jar' }, { options: { fov: 'a\nb' } }, { options: { fov: 1 } }, { ramMb: 10 }
+  ]) assert.throws(check(bad))
 })
 
 test('Instanzen aus Launcher 1.4 werden übernommen', async () => {

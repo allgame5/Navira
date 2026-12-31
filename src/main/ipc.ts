@@ -13,6 +13,7 @@ import * as content from './services/content.ts'
 import * as crashes from './services/crashes.ts'
 import { syncDiscord } from './services/discord.ts'
 import * as game from './services/game.ts'
+import * as imports from './services/import/index.ts'
 import * as java from './services/java.ts'
 import { listLoaderVersions } from './services/loaders.ts'
 import * as manifest from './services/manifest.ts'
@@ -98,6 +99,13 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
       return `file:${name}`
     },
     pickFolder: () => pick({ title: t('Spielordner wählen'), properties: ['openDirectory', 'createDirectory'] }),
+
+    listImports: () => imports.listImports(),
+    pickImportFolder: async () => {
+      const dir = await pick({ title: t('Ordner einer Instanz oder eines Launchers wählen'), properties: ['openDirectory', 'showHiddenFiles'] })
+      return dir ? imports.inspectFolder(dir) : null
+    },
+    importProfiles: (ids) => game.importInstances(ids),
 
     listNavira: (refresh) => listNavira(refresh),
     installNavira: (id) => game.installInstance(id),
@@ -187,10 +195,11 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
     socialsRemove: async (id) => socials.removeFriend(id),
 
     getSync: async () => sync.getSync(),
-    syncCreate: () => sync.createSync(),
+    syncOn: () => sync.turnOn(),
     syncJoin: (code) => sync.joinSync(code),
     syncCode: async () => sync.showCode(),
-    syncLeave: () => sync.leaveSync(),
+    syncOff: () => sync.turnOff(),
+    syncReset: () => sync.resetSync(),
     syncErase: () => sync.eraseSync(),
     openSharedFolder: async () => {
       const error = await shell.openPath(sharedDir())

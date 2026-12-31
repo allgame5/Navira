@@ -116,12 +116,14 @@ export function ProfileDialog({ profile, mcVersion }: { profile: Profile | null;
             {listed.map((v) => <option key={v.id} value={v.id}>{v.id}{v.installed ? ` (${t('installiert')})` : ''}</option>)}
           </select>
         </Field>
+        <div className="flex h-10 flex-col justify-center self-end">
+          <Toggle label={t('Snapshots und alte Versionen')} checked={snapshots} onChange={setSnapshots} />
+        </div>
         <div className="col-span-2">
           <span className="mb-1.5 block text-sm font-semibold">{t('Loader')}</span>
           <Segmented value={form.loader} onChange={(loader) => change({ loader, loaderVersion: null })} options={LOADERS.map((l) => ({ value: l, label: LOADER_NAMES[l], disabled: !!version && !version.loaders.includes(l) }))} />
           {loaderMissing && <p className="mt-1.5 text-xs text-warn">{t('{0} gibt es für Minecraft {1} nicht.', LOADER_NAMES[form.loader], form.mcVersion)}</p>}
         </div>
-        <Toggle label={t('Auch Snapshots, Betas und Alphas')} checked={snapshots} onChange={setSnapshots} />
         {form.loader !== 'vanilla' && !loaderMissing && (
           <Field label={t('{0}-Version', LOADER_NAMES[form.loader])}>
             <select className="field" value={form.loaderVersion ?? ''} onChange={(e) => change({ loaderVersion: e.target.value || null })}>
@@ -174,7 +176,7 @@ export function ProfileDialog({ profile, mcVersion }: { profile: Profile | null;
         <div className="col-span-2">
           <span className="mb-1.5 block text-sm font-semibold">{t('Spielordner')}</span>
           <div className="flex items-center gap-3">
-            <span className="field flex-1 truncate text-muted" title={form.gameDir ?? undefined}>{form.gameDir ?? t('Automatisch (eigener Ordner für diese Instanz)')}</span>
+            <span className="field flex-1 truncate leading-9.5 text-muted" title={form.gameDir ?? undefined}>{form.gameDir ?? t('Automatisch (eigener Ordner für diese Instanz)')}</span>
             {form.gameDir && <Button onClick={() => change({ gameDir: null })}>{t('Automatisch')}</Button>}
             <Button onClick={() => attempt(t('Ordner nicht übernommen'), async () => { const gameDir = await api.pickFolder(); if (gameDir) change({ gameDir }) })}>{t('Ändern')}</Button>
           </div>

@@ -8,6 +8,7 @@ import { launcherLog } from '../../core/log.ts'
 import { paths } from '../../core/paths.ts'
 import { readIndex, writeIndex } from '../content.ts'
 import { addProfile, gameDirOf, listProfiles, newProfile } from '../profiles.ts'
+import { totalRamMb } from '../settings.ts'
 import { loadCatalog, loadManifest, type CatalogEntry, type InstanceManifest } from './catalog.ts'
 import { applyManifest, isComplete, readState } from './files.ts'
 
@@ -45,16 +46,18 @@ export async function installNavira(id: string, report: Report, signal: AbortSig
   if (existing) return existing
   report(t('Instanz wird geladen'))
   const manifest = await loadManifest(id, signal)
+  const { preset } = manifest
   const profile = newProfile({
     name: manifest.name,
     subtitle: manifest.subtitle[getLanguage()],
     mcVersion: manifest.minecraft,
     loader: manifest.loader,
     loaderVersion: manifest.loaderVersion,
-    ramMb: null,
+    // Auf kleineren PCs bleibt genug für das System übrig.
+    ramMb: preset?.ramMb ? Math.min(preset.ramMb, Math.floor(totalRamMb() * 0.6)) : null,
     image: manifest.image,
     gameDir: null,
-    jvmArgs: ''
+    jvmArgs: preset?.jvmArgs ?? ''
   }, { id: randomUUID(), favorite: true, navira: { id: manifest.id, published: manifest.published } })
   try {
     await apply(profile, manifest, report, signal)

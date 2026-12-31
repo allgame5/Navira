@@ -71,6 +71,20 @@ und geänderte erscheinen dort ohne neues Release, wie das geht, steht in dessen
 - Eigene und abgeschaltete Mods bleiben, wie sie sind. Hat jemand Minecraft-Version oder Loader geändert, fasst der Launcher
   die Instanz nicht mehr an.
 
+- Voreinstellungen (Speicher, Grafik, Tasten, Einstellungen der Mods) stehen ebenfalls dort, im Ordner `presets/`. Sie gelten nur am
+  Anfang und überschreiben nie, was der Spieler geändert hat.
+
+## Aus anderen Launchern übernehmen
+
+`src/main/services/import/` findet Instanzen von Prism, PolyMC, MultiMC, CurseForge, Modrinth App, ATLauncher und dem Minecraft Launcher
+an den üblichen Orten. Alles andere geht über „Anderen Ordner wählen“. Der Launcher kopiert Welten, Mods und Einstellungen in eine neue
+Instanz, das Original bleibt unverändert. Ein weiterer Launcher kommt als Funktion in `sources.ts` dazu.
+
+## Einrichtung
+
+Bei einer neuen Installation führt `views/Setup.tsx` einmal durch Design, Übernahme, erste Instanz und Sync. Ob das erledigt ist, steht
+als `setupDone` in den Einstellungen.
+
 ## Sprache
 
 Texte stehen auf Deutsch im Code als `t('…')`, die englische Fassung in `src/shared/en.ts`. `npm test` meldet fehlende
@@ -115,6 +129,7 @@ src/
       updater.ts           Auto-Updates über GitHub Releases
       content.ts           Mods, Resource Packs, Shader und Datapacks von Modrinth
       modpack.ts           Modpacks von Modrinth als eigene Instanz
+      import/              Instanzen aus anderen Launchern finden und kopieren
       navira/              Instanzen aus Navira_Instances: Liste, Dateien, Installieren und Aktualisieren
       socials.ts           NaviraSocials: Verbindung, Nachrichten, Freunde
       profiles.ts, settings.ts, crashes.ts

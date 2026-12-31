@@ -1,15 +1,18 @@
-import { mkdirSync, watch } from 'node:fs'
+import { safeStorage } from 'electron'
+import { mkdirSync, readFileSync, watch, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { THEMES, type Theme } from '../../shared/brand.ts'
 import { t } from '../../shared/i18n.ts'
-import type { Notice, Profile, Settings, SyncState } from '../../shared/types.ts'
+import type { Notice, Profile, Settings, SyncInfo } from '../../shared/types.ts'
 import { delay } from '../core/http.ts'
 import { addSecret, launcherLog } from '../core/log.ts'
+import { paths } from '../core/paths.ts'
 import {
   applyOptions, changeShared, exportKeys, formatSyncCode, GameLink, harvestOptions, importKeys, loadSyncCode, loadSyncState, newSyncCode, parseSyncCode,
   readAllShared, readShared, saveSyncCode, saveSyncState, seedOptions, sharedDir, sharesOptions, SyncClient, syncKey, SyncServer, writeAllShared, type Values
 } from '../naviracore/index.ts'
-import { writeFastOptions } from './fast-options.ts'
+import { writeStartOptions } from './fast-options.ts'
+import { readState } from './navira/files.ts'
 import { gameDirOf, listProfiles } from './profiles.ts'
 import { getSettings, updateSettings } from './settings.ts'
 import { CORE_SERVER } from './sync-config.ts'
@@ -28,7 +31,7 @@ const LAUNCHER_KEYS = ['language', 'minimizeOnLaunch', 'discordPresence', 'showS
 const LAUNCHER = 'launcher#'
 
 interface Events {
-  state(s: SyncState): void
+  state(s: SyncInfo): void
   settings(s: Settings): void
   theme(a: Theme): void
   notice(n: Omit<Notice, 'id' | 'time'>): void
@@ -39,7 +42,7 @@ let events: Events
 let client: SyncClient | null = null
 let account = ''
 let askedFor = ''
-const OFF: SyncState = { status: 'off', remote: false, last: null }
+const OFF = { status: 'off', remote: false, last: null } as const
 
 /** Meldungen von NaviraCORE aus laufenden Spielen */
 const link = new GameLink({
@@ -51,7 +54,7 @@ const link = new GameLink({
 })
 export const gameEnv = (): Record<string, string> => link.env
 
-export const getSync = (): SyncState => client?.state ?? { ...OFF, status: CORE_SERVER ? 'off' : 'unavailable' }
+export const getSync = (): SyncInfo => ({ ...(client?.state ?? { ...OFF, status: CORE_SERVER ? 'off' : 'unavailable' }), on: !!codeOf(account), paused: !!pausedCode(account) })
 
 /** Der Code darf in keinem Log auftauchen. */
 function codeOf(uuid: string): string | null {
@@ -61,6 +64,31 @@ function codeOf(uuid: string): string | null {
     addSecret(formatSyncCode(code))
   }
   return code
+}
+
+// ---------------------------------------------------------------- Ausgeschaltet, aber nicht vergessen
+
+const pausedFile = (): string => join(paths.config, 'sync-paused.bin')
+let paused: Record<string, string> | null = null
+
+function loadPaused(): Record<string, string> {
+  try {
+    return (paused ??= JSON.parse(safeStorage.decryptString(readFileSync(pausedFile()))) as Record<string, string>)
+  } catch {
+    return (paused = {})
+  }
+}
+
+function pausedCode(uuid: string): string | null {
+  return (uuid && loadPaused()[uuid]) || null
+}
+
+/** Verschlüsselt über das Betriebssystem. Geht das nicht, muss der Code beim Einschalten eben eingegeben werden. */
+function pauseCode(uuid: string, code: string | null): void {
+  const { [uuid]: before, ...rest } = loadPaused()
+  if (!before && !code) return
+  paused = code && safeStorage.isEncryptionAvailable() ? { ...rest, [uuid]: code } : rest
+  if (safeStorage.isEncryptionAvailable()) writeFileSync(pausedFile(), safeStorage.encryptString(JSON.stringify(paused)))
 }
 
 // ---------------------------------------------------------------- Werte auf diesem PC
@@ -157,14 +185,16 @@ export function startSync(): void {
     save: saveSyncState,
     readLocal: () => readLocal(uuid),
     writeLocal: (values) => writeLocal(uuid, values),
-    state: (s) => {
+    state: () => {
+      const s = getSync()
       events.state(s)
-      if (s.status !== 'setup' || !s.remote || askedFor === uuid) return
+      if (s.status !== 'setup' || !s.remote || s.paused || askedFor === uuid) return
       askedFor = uuid
       events.notice({ kind: 'info', title: t('Deine Einstellungen liegen bereit'), body: t('Gib unter Einstellungen → Sync deinen Sync-Code ein, dann ist hier alles wie auf deinem anderen PC.') })
     },
     erased: () => {
       saveSyncCode(uuid, null, CORE_SERVER)
+      pauseCode(uuid, null)
       askedFor = uuid
       events.notice({ kind: 'info', title: t('Sync ist aus'), body: t('Die Daten auf dem Server wurden gelöscht. Auf diesem PC bleibt alles, wie es ist.') })
       void client?.run()
@@ -194,9 +224,21 @@ function connected(): SyncClient {
   return client
 }
 
-export async function createSync(): Promise<string> {
+/** Schaltet ein: mit dem hier schon bekannten Code oder, wenn auf dem Server noch nichts liegt, mit einem neuen. */
+export async function turnOn(): Promise<string | null> {
   const c = connected()
-  if (c.remote.rev > 0) throw new Error(t('Auf dem Server liegen schon Einstellungen. Gib deinen Sync-Code ein oder lösche sie zuerst.'))
+  const paused = pausedCode(account)
+  if (paused) {
+    saveSyncCode(account, paused, CORE_SERVER)
+    pauseCode(account, null)
+    await c.run()
+    return null
+  }
+  if (c.remote.rev > 0) throw new Error(t('Auf dem Server liegen schon deine Einstellungen. Gib den Sync-Code von deinem anderen PC ein.'))
+  return create(c)
+}
+
+async function create(c: SyncClient): Promise<string> {
   const code = newSyncCode()
   saveSyncCode(account, code, CORE_SERVER)
   await c.run()
@@ -209,6 +251,7 @@ export async function joinSync(input: string): Promise<void> {
   if (!code) throw new Error(t('Der Sync-Code ist nicht vollständig oder enthält einen Tippfehler.'))
   if (syncKey(code, account).kid !== c.remote.kid) throw new Error(t('Dieser Sync-Code gehört nicht zu diesem Minecraft-Account.'))
   saveSyncCode(account, code, CORE_SERVER)
+  pauseCode(account, null)
   await c.run()
 }
 
@@ -218,7 +261,13 @@ export function showCode(): string {
   return formatSyncCode(code)
 }
 
-export async function leaveSync(): Promise<void> {
+/** Der Code bleibt hier gespeichert, damit Einschalten später ohne Eingabe geht. */
+export async function turnOff(): Promise<void> {
+  pauseCode(account, codeOf(account))
+  await forget()
+}
+
+async function forget(): Promise<void> {
   saveSyncCode(account, null, CORE_SERVER)
   saveSyncState(null)
   await client?.run()
@@ -226,13 +275,19 @@ export async function leaveSync(): Promise<void> {
 
 export async function eraseSync(): Promise<void> {
   await connected().erase()
-  await leaveSync()
+  pauseCode(account, null)
+  await forget()
+}
+
+export async function resetSync(): Promise<string> {
+  await eraseSync()
+  return create(connected())
 }
 
 /** Ein neuer Schlüssel würde den vorhandenen verdrängen, der noch auf den Sync-Code wartet. */
 export function assertNoWaitingKey(): void {
   if (client?.state.remote && !codeOf(account)) {
-    throw new Error(t('Du hast schon einen Schlüssel auf einem anderen PC. Gib zuerst unter Einstellungen → Sync deinen Sync-Code ein.'))
+    throw new Error(t('Du hast schon einen Schlüssel auf einem anderen PC. Schalte zuerst unter Einstellungen → Sync den Abgleich ein.'))
   }
 }
 
@@ -251,13 +306,14 @@ const careful = (work: () => void): void => {
 
 export async function beforeGame(profile: Profile): Promise<void> {
   if (client?.connected) await Promise.race([client.run(), delay(LAUNCH_WAIT_MS)])
-  if (!shares(profile)) return
+  const dir = gameDirOf(profile)
+  const preset = profile.navira ? (await readState(dir)).options : undefined
+  if (!shares(profile)) return careful(() => { if (preset) writeStartOptions(dir, profile.mcVersion, preset) })
   careful(() => {
-    const dir = gameDirOf(profile)
     harvestOptions(dir)
     const recent = listProfiles().filter(shares).sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0))
     recent.some((p) => seedOptions(gameDirOf(p)))
-    writeFastOptions(dir)
+    writeStartOptions(dir, profile.mcVersion, preset)
     applyOptions(dir)
   })
 }

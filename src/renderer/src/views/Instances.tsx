@@ -1,4 +1,4 @@
-import { Download, FolderOpen, LayoutGrid, List, Package, Play, Plus, RefreshCw, Search, Settings as Gear, Square, Star } from 'lucide-react'
+import { Download, FolderOpen, Import, LayoutGrid, List, Package, Play, Plus, RefreshCw, Search, Settings as Gear, Square, Star } from 'lucide-react'
 import { useState } from 'react'
 import { t } from '../../../shared/i18n.ts'
 import { LOADER_NAMES, type NaviraOffer, type Profile } from '../../../shared/types.ts'
@@ -174,7 +174,7 @@ export function Instances() {
   return (
     <div className="flex h-full flex-col px-9 pt-1 pb-6" onWheel={wheel}>
       {active && <Details profile={active} pinned={active.id === latest} />}
-      <header className="mt-5 flex items-center gap-4">
+      <header className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
         <h1 className="text-xl font-bold tracking-[-0.01em]">{t('Instanzen')}</h1>
         <div role="group" aria-label={t('Instanzen')} className="flex gap-1">
           {[{ id: 'all' as const, label: 'Alle' }, ...GROUPS].map((g) => (
@@ -190,17 +190,18 @@ export function Instances() {
           ))}
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <div className="relative w-[clamp(8rem,16vw,14rem)]">
+          <div className="relative w-[clamp(7rem,13vw,14rem)]">
             <Search size={15} className="absolute top-3 left-3 text-muted" />
             <input className="field pl-9!" aria-label={t('Instanzen durchsuchen')} placeholder={t('Suchen')} value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
           <IconButton label={list ? t('Kacheln') : t('Liste')} className="rim size-10! bg-white/8" onClick={() => setList(!list)}>{list ? <LayoutGrid size={17} /> : <List size={17} />}</IconButton>
+          <Button title={t('Aus anderen Launchern übernehmen')} onClick={() => openDialog({ type: 'import' })}><Import size={16} /> {t('Importieren')}</Button>
           <Button variant="primary" onClick={() => openDialog({ type: 'profile', profile: null })}><Plus size={16} /> {t('Neue Instanz')}</Button>
         </div>
       </header>
 
       {progress && <ProgressCard progress={progress} className="animate-rise mt-4" />}
-      <div data-scroll className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1">
+      <div data-scroll className="scroll-page -ml-1 pl-1">
         {groups.map((g) => (
           <section key={g.id} className="pt-4">
             <h2 className="mb-2.5 text-sm font-semibold">{t(g.label)} <span className="ml-1.5 text-xs font-normal text-muted">{t(g.hint)}</span></h2>
@@ -221,7 +222,7 @@ export function Instances() {
             </ul>
           </section>
         )}
-        {!groups.length && !listed.length && <Empty>{needle ? t('Keine Instanz passt zu „{0}“.', query.trim()) : t('Hier ist noch nichts. Lege eine Instanz an oder lade ein Modpack unter Browse.')}</Empty>}
+        {!groups.length && !listed.length && <Empty>{needle ? t('Keine Instanz passt zu „{0}“.', query.trim()) : t('Hier ist noch nichts. Lege eine Instanz an, übernimm eine aus einem anderen Launcher oder lade ein Modpack unter Browse.')}</Empty>}
       </div>
     </div>
   )

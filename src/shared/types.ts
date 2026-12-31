@@ -2,7 +2,14 @@ import type { SyncState } from '../main/naviracore/state.ts'
 import type { Theme } from './brand.ts'
 import type { Language } from './i18n.ts'
 
-export type { SyncState, SyncStatus } from '../main/naviracore/state.ts'
+export type { SyncStatus } from '../main/naviracore/state.ts'
+
+export interface SyncInfo extends SyncState {
+  /** Auf diesem PC eingeschaltet, auch wenn der Server gerade nicht erreichbar ist */
+  on: boolean
+  /** Hier ausgeschaltet, der Sync-Code ist aber noch bekannt: Einschalten geht ohne Eingabe. */
+  paused: boolean
+}
 
 export const LOADERS = ['vanilla', 'fabric', 'forge', 'neoforge', 'quilt'] as const
 export type Loader = (typeof LOADERS)[number]
@@ -32,6 +39,8 @@ export interface Profile {
   navira: { id: string; published: string } | null
   /** Modpack von Modrinth, aus dem die Instanz entstanden ist */
   pack: { projectId: string; title: string; version: string } | null
+  /** Kennung der Instanz in einem anderen Launcher, aus der diese kopiert wurde */
+  importedFrom: string | null
   createdAt: number
   lastPlayed: number | null
   playTimeSec: number
@@ -41,6 +50,21 @@ export type ProfileInput = Pick<
   Profile,
   'name' | 'subtitle' | 'mcVersion' | 'loader' | 'loaderVersion' | 'ramMb' | 'image' | 'gameDir' | 'jvmArgs'
 >
+
+/** Instanz eines anderen Launchers, die sich übernehmen lässt */
+export interface ImportCandidate {
+  id: string
+  /** Leer, wenn der Ordner zu keinem bekannten Launcher gehört */
+  launcher: string
+  name: string
+  mcVersion: string
+  loader: Loader
+  mods: number
+  worlds: number
+  lastPlayed: number | null
+  /** Schon einmal übernommen */
+  imported: boolean
+}
 
 /** Instanz aus dem Katalog von Navira */
 export interface NaviraOffer {
@@ -75,6 +99,8 @@ export interface Settings {
   sharedOptions: boolean
   activeProfileId: string | null
   lastSeenRelease: string | null
+  /** Die Einrichtungshilfe nach der Installation ist erledigt. */
+  setupDone: boolean
 }
 
 export interface Account {
@@ -123,7 +149,7 @@ export interface JavaInstall {
 }
 
 export interface Progress {
-  /** Profil-ID, "version:<id>", "navira:<id>" oder "pack:<projekt>" */
+  /** Profil-ID, "version:<id>", "navira:<id>", "pack:<projekt>" oder "import" */
   key: string
   stage: string
   percent: number
@@ -262,6 +288,12 @@ export interface Api {
   pickImage(): Promise<string | null>
   pickFolder(): Promise<string | null>
 
+  /** Sucht Instanzen anderer Launcher auf diesem PC. */
+  listImports(): Promise<ImportCandidate[]>
+  /** Fragt nach einem Ordner und sucht darin. null = abgebrochen */
+  pickImportFolder(): Promise<ImportCandidate[] | null>
+  importProfiles(ids: string[]): Promise<Profile[]>
+
   listNavira(refresh?: boolean): Promise<NaviraOffer[]>
   installNavira(id: string): Promise<Profile>
   updateNavira(profileId: string): Promise<void>
@@ -317,14 +349,16 @@ export interface Api {
   socialsAccept(id: string): Promise<void>
   socialsRemove(id: string): Promise<void>
 
-  getSync(): Promise<SyncState>
-  /** Richtet den Abgleich neu ein und gibt den Sync-Code zurück. */
-  syncCreate(): Promise<string>
+  getSync(): Promise<SyncInfo>
+  /** Schaltet den Abgleich ein. Entsteht dabei ein neuer Sync-Code, kommt er zurück. */
+  syncOn(): Promise<string | null>
   /** Verbindet diesen PC mit einem vorhandenen Stand. */
   syncJoin(code: string): Promise<void>
   syncCode(): Promise<string>
   /** Schaltet den Abgleich nur auf diesem PC aus. */
-  syncLeave(): Promise<void>
+  syncOff(): Promise<void>
+  /** Sync-Code verloren: löscht den Stand auf dem Server, beginnt mit diesem PC neu und gibt den neuen Code zurück. */
+  syncReset(): Promise<string>
   /** Löscht den Stand auf dem Server. */
   syncErase(): Promise<void>
   openSharedFolder(): Promise<void>
@@ -349,6 +383,7 @@ export interface Api {
 export const API_METHODS = [
   'getSystemInfo', 'getSettings', 'updateSettings',
   'listProfiles', 'createProfile', 'updateProfile', 'setFavorite', 'deleteProfile', 'openProfileFolder', 'pickImage', 'pickFolder',
+  'listImports', 'pickImportFolder', 'importProfiles',
   'listNavira', 'installNavira', 'updateNavira',
   'listVersions', 'listLoaderVersions', 'installVersion',
   'launch', 'repair', 'cancelJob', 'stopGame', 'getGameStates',
@@ -358,7 +393,7 @@ export const API_METHODS = [
   'searchContent', 'installContent', 'installModpack', 'listContent', 'toggleContent', 'removeContent', 'listWorlds',
   'getSocials', 'socialsEnable', 'socialsReconnect', 'socialsHistory', 'socialsRead', 'socialsTyping', 'socialsSend',
   'socialsImage', 'socialsSkin', 'socialsTrust', 'socialsCode', 'socialsAdd', 'socialsAccept', 'socialsRemove',
-  'getSync', 'syncCreate', 'syncJoin', 'syncCode', 'syncLeave', 'syncErase', 'openSharedFolder', 'getTheme', 'setTheme',
+  'getSync', 'syncOn', 'syncJoin', 'syncCode', 'syncOff', 'syncReset', 'syncErase', 'openSharedFolder', 'getTheme', 'setTheme',
   'getUpdateState', 'checkForUpdate', 'installUpdate', 'cancelUpdate',
   'rendererReady', 'openExternal', 'windowMinimize', 'windowToggleMaximize', 'windowClose'
 ] as const satisfies readonly (keyof Api)[]
@@ -379,7 +414,7 @@ export interface Events {
   boot: BootStatus
   loginPhase: LoginPhase
   socials: SocialsState
-  sync: SyncState
+  sync: SyncInfo
   settings: Settings
   theme: Theme
 }

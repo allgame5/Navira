@@ -22,14 +22,19 @@ const defaults = (): Settings => ({
   socials: true,
   sharedOptions: true,
   activeProfileId: null,
-  lastSeenRelease: null
+  lastSeenRelease: null,
+  setupDone: false
 })
 
 const store = new JsonStore<Settings>('settings.json', defaults)
 
 export const clampRam = (mb: number): number => Math.round(Math.min(Math.max(mb, 1024), totalRamMb()))
 
-export const getSettings = (): Settings => ({ ...defaults(), ...store.get() })
+export function getSettings(): Settings {
+  const saved: Partial<Settings> = store.get()
+  // Wer den Launcher schon vor der Einrichtungshilfe benutzt hat, braucht sie nicht mehr.
+  return { ...defaults(), ...saved, setupDone: saved.setupDone ?? true }
+}
 
 export function updateSettings(patch: Partial<Settings>): Settings {
   const base = defaults()

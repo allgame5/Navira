@@ -5,6 +5,7 @@ import type { PlayInfo } from '../core/presence.ts'
 import { activeSession } from './accounts.ts'
 import { buildCommand } from './command.ts'
 import { listCrashes } from './crashes.ts'
+import { importProfiles } from './import/index.ts'
 import { install, type InstallRequest, type Installation } from './installer.ts'
 import { windowlessJava } from './java.ts'
 import { installModpack } from './modpack.ts'
@@ -112,6 +113,19 @@ export const installPack = (projectId: string): Promise<Profile> => {
     return profile
   })
 }
+
+export const importInstances = (ids: string[]): Promise<Profile[]> =>
+  exclusive('import', async (signal) => {
+    const { done, failed } = await importProfiles(ids, progressReporter('import'), signal)
+    events.profilesChanged()
+    if (failed.length) events.notice({ kind: 'error', title: t('Nicht alles übernommen'), body: failed.join('\n') })
+    const [first] = done
+    events.notice({
+      kind: 'success', title: done.length === 1 ? t('{0} ist übernommen', first!.name) : t('{0} Instanzen übernommen', done.length),
+      body: t('Im anderen Launcher bleibt alles, wie es ist. Minecraft wird beim ersten Start geladen.')
+    })
+    return done
+  })
 
 export const installInstance = (id: string): Promise<Profile> => {
   const key = `navira:${id}`

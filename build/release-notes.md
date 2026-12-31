@@ -1,3 +1,5 @@
-- Mehr Leistung: Minecraft startet mit den Java-Einstellungen, die Mojang empfiehlt. Das sorgt für weniger Ruckler
-- Neue Spieler beginnen mit schnellen Grafikeinstellungen. Wer schon etwas eingestellt hat, behält es
-- Ab 16 GB Arbeitsspeicher bekommt Minecraft als Standard 6 GB
+- Instanzen aus Prism, PolyMC, MultiMC, CurseForge, Modrinth App, ATLauncher und dem Minecraft Launcher übernehmen, mit Welten und Mods
+- Einrichtungshilfe nach der Installation. Unter Einstellungen → Umzug und Hilfe lässt sie sich jederzeit öffnen
+- Sync ist jetzt ein einziger Schalter. Nach dem Ausschalten geht das Einschalten ohne neuen Code
+- Navira-Instanzen können Voreinstellungen mitbringen
+- Einheitliche Abstände, Auswahlfelder und Rollleisten in allen Ansichten

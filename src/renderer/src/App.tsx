@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { LoginDialog } from './components/LoginDialog.tsx'
+import { ImportDialog } from './components/Import.tsx'
 import { ProfileDialog } from './components/ProfileDialog.tsx'
 import { Toasts } from './components/Toasts.tsx'
 import { SocialsPanel } from './components/Socials.tsx'
@@ -12,6 +13,7 @@ import { Instances } from './views/Instances.tsx'
 import { Home } from './views/Home.tsx'
 import { Login } from './views/Login.tsx'
 import { SettingsView } from './views/Settings.tsx'
+import { Setup } from './views/Setup.tsx'
 import { Stats } from './views/Stats.tsx'
 import { Versions } from './views/Versions.tsx'
 
@@ -47,14 +49,17 @@ export function App() {
   const inside = signedIn || guest
   const profiles = useStore((s) => s.profiles)
   const language = useStore((s) => s.settings?.language)
+  const setup = useStore((s) => s.setupOpen || s.settings?.setupDone === false)
   // Auf der Startseite steht nur, was dort auch gezeigt wird.
   const home = homeProfiles(profiles)
   const shown = view === 'home' ? (home.find((p) => p.id === profile?.id) ?? home[0]) : profile
   const Current = VIEWS[view]
   return (
     <div key={language} className="relative isolate flex h-full flex-col">
-      <Backdrop src={imageUrl(shown?.image)} dimmed={!inside || view !== 'home'} />
-      {ready && (inside ? (
+      <Backdrop src={imageUrl(shown?.image)} dimmed={!inside || setup || view !== 'home'} />
+      {ready && (inside && setup ? (
+        <div key="setup" className="animate-fade min-h-0 flex-1"><Setup /></div>
+      ) : inside ? (
         <div key="app" className="animate-fade flex min-h-0 flex-1 flex-col">
           <TopBar />
           <UpdateBanner />
@@ -66,6 +71,7 @@ export function App() {
       ))}
       {dialog?.type === 'profile' && <ProfileDialog profile={dialog.profile} mcVersion={dialog.mcVersion} />}
       {dialog?.type === 'login' && <LoginDialog />}
+      {dialog?.type === 'import' && <ImportDialog />}
       <Toasts />
     </div>
   )

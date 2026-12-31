@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Download, Plus, RefreshCw, Search } from 'lucide-react'
+import { Check, Download, Plus, RefreshCw, Search } from 'lucide-react'
 import { LOADER_NAMES } from '../../../shared/types.ts'
 import { Button, Empty, IconButton, Page, Segmented } from '../components/ui.tsx'
 import { ProgressCard } from '../components/ProgressCard.tsx'
@@ -64,14 +64,14 @@ export function Versions() {
           <ul>
             {shown.slice(0, limit).map((v) => (
               <li key={v.id} className="flex items-center gap-4 rounded-2xl py-2 pr-2 pl-4 hover:bg-white/5">
-                <span className="w-44 truncate font-bold select-text">{v.id}</span>
+                <span className="w-[clamp(6rem,14vw,11rem)] truncate font-bold select-text">{v.id}</span>
                 <span className="w-20 text-sm text-muted">{TYPES[v.type]}</span>
                 <span className="w-28 text-sm text-muted tabular-nums">{formatDate(v.releaseTime)}</span>
-                <span className="flex-1 text-sm text-muted">{v.loaders.filter((l) => l !== 'vanilla').map((l) => LOADER_NAMES[l]).join(', ')}</span>
+                <span className="min-w-0 flex-1 truncate text-sm text-muted">{v.loaders.filter((l) => l !== 'vanilla').map((l) => LOADER_NAMES[l]).join(', ')}</span>
                 {v.installed ? (
-                  <span className="px-4 text-sm font-semibold text-ok">{t('Installiert')}</span>
+                  <span className="flex w-36 items-center justify-center gap-2 text-sm font-semibold text-ok"><Check size={16} /> {t('Installiert')}</span>
                 ) : (
-                  <Button disabled={!!progress} onClick={() => attempt(t('{0} nicht installiert', v.id), () => api.installVersion(v.id))}><Download size={16} />{t('Installieren')}</Button>
+                  <Button className="w-36" disabled={!!progress} onClick={() => attempt(t('{0} nicht installiert', v.id), () => api.installVersion(v.id))}><Download size={16} />{t('Installieren')}</Button>
                 )}
                 <Button onClick={() => openDialog({ type: 'profile', profile: null, mcVersion: v.id })}><Plus size={16} />{t('Instanz')}</Button>
               </li>

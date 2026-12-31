@@ -16,7 +16,7 @@ export function Button({ variant = 'soft', className = '', ...rest }: ButtonHTML
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45 ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 min-h-10 text-sm font-semibold whitespace-nowrap transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45 ${VARIANTS[variant]} ${className}`}
       {...rest}
     />
   )
@@ -44,15 +44,15 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
   )
 }
 
-export function Toggle({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
+export function Toggle({ label, hint, checked, disabled, onChange }: { label: string; hint?: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-6">
       <span>
         <span className="block text-sm font-semibold">{label}</span>
-        {hint && <span className="mt-0.5 block text-xs text-muted">{hint}</span>}
+        {hint && <span className="mt-0.5 block text-xs leading-relaxed text-muted">{hint}</span>}
       </span>
-      <input type="checkbox" role="switch" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span className="relative h-6 w-11 shrink-0 rounded-full bg-white/15 transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-bright after:absolute after:top-1 after:left-1 after:size-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-5" />
+      <input type="checkbox" role="switch" className="peer sr-only" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span className="relative h-6 w-11 shrink-0 rounded-full bg-white/15 transition-[background-color,opacity] peer-disabled:opacity-45 peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-bright after:absolute after:top-1 after:left-1 after:size-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-5" />
     </label>
   )
 }
@@ -81,7 +81,7 @@ export function Pill({ value, className = '' }: { value: string; className?: str
 
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string; disabled?: boolean }[]; onChange: (v: T) => void }) {
   return (
-    <div role="group" className="relative inline-flex rounded-xl border border-white/8 bg-black/30 p-1">
+    <div role="group" className="relative inline-flex h-10 rounded-xl border border-white/8 bg-black/30 p-0.75">
       <Pill value={value} />
       {options.map((o) => (
         <button
@@ -90,7 +90,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
           aria-pressed={o.value === value}
           disabled={o.disabled && o.value !== value}
           onClick={() => onChange(o.value)}
-          className={`relative rounded-lg px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors disabled:opacity-35 ${o.value === value ? 'text-ink' : 'text-muted hover:text-ink'}`}
+          className={`relative rounded-lg px-3.5 text-sm font-semibold whitespace-nowrap transition-colors disabled:opacity-35 ${o.value === value ? 'text-ink' : 'text-muted hover:text-ink'}`}
         >
           {o.label}
         </button>
@@ -112,14 +112,14 @@ export function Modal({ title, onClose, children, footer }: { title: string; onC
       onCancel={(e) => { e.preventDefault(); onClose() }}
       onMouseDown={(e) => e.target === ref.current && onClose()}
       tabIndex={-1}
-      className="animate-pop m-auto w-full outline-none max-w-2xl rounded-2xl glass bg-panel/85! text-ink backdrop:bg-black/60 backdrop:backdrop-blur-sm"
+      className="animate-pop m-auto w-full max-w-2xl overflow-hidden outline-none rounded-2xl glass bg-panel/85! text-ink backdrop:bg-black/60 backdrop:backdrop-blur-sm"
     >
       <div className="flex max-h-[84vh] flex-col">
         <header className="flex items-center justify-between py-4 pr-4 pl-6">
           <h2 className="text-lg font-bold">{title}</h2>
           <IconButton label={t('Schließen')} onClick={onClose}><X size={18} /></IconButton>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto pr-3.5 pb-6 pl-6 [scrollbar-gutter:stable]">{children}</div>
         {footer && <footer className="flex items-center gap-3 border-t border-white/8 px-6 py-4">{footer}</footer>}
       </div>
     </dialog>
@@ -145,8 +145,8 @@ export function Avatar({ account, size = 32 }: { account: Pick<Account, 'name' |
 
 export function Page({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
   return (
-    <div className="mx-auto flex h-full max-w-7xl flex-col px-8 pt-2 pb-6">
-      <header className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3">
+    <div className="flex h-full flex-col px-9 pt-1 pb-6">
+      <header className="mb-4 flex min-h-11 flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-semibold tracking-[-0.02em]">{title}</h1>
         <div className="flex flex-wrap items-center gap-3">{actions}</div>
       </header>

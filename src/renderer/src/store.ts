@@ -1,13 +1,13 @@
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
 import type {
-  Account, GameState, SocialsState, LogLine, LoginPhase, McVersion, NaviraOffer, Notice, Profile, Progress, Settings, SyncState, SystemInfo, UpdateState
+  Account, GameState, SocialsState, LogLine, LoginPhase, McVersion, NaviraOffer, Notice, Profile, Progress, Settings, SyncInfo, SystemInfo, UpdateState
 } from '../../shared/types.ts'
 import { THEMES, type Theme } from '../../shared/brand.ts'
 import { setLanguage, t } from '../../shared/i18n.ts'
 
 export type View = 'home' | 'instances' | 'versions' | 'browse' | 'stats' | 'settings'
-export type Dialog = { type: 'profile'; profile: Profile | null; mcVersion?: string } | { type: 'login' } | null
+export type Dialog = { type: 'profile'; profile: Profile | null; mcVersion?: string } | { type: 'login' } | { type: 'import' } | null
 
 const MAX_LOGS = 5000
 const TOAST_MS = 6000
@@ -16,6 +16,10 @@ interface State {
   ready: boolean
   view: View
   dialog: Dialog
+  /** Einrichtungshilfe über die Einstellungen noch einmal geöffnet */
+  setupOpen: boolean
+  /** Hier und nicht in der Ansicht, weil ein Sprachwechsel sie neu aufbaut */
+  setupStep: number
   profiles: Profile[]
   /** Katalog aus Navira_Instances */
   offers: NaviraOffer[]
@@ -37,7 +41,7 @@ interface State {
   toasts: Notice[]
   maximized: boolean
   socials: SocialsState | null
-  sync: SyncState | null
+  sync: SyncInfo | null
   theme: Theme
   socialsOpen: boolean
   /** Freund, dessen Verlauf offen ist */
@@ -48,6 +52,8 @@ export const useStore = create<State>(() => ({
   ready: false,
   view: 'home',
   dialog: null,
+  setupOpen: false,
+  setupStep: 0,
   profiles: [],
   offers: [],
   settings: null,
@@ -164,6 +170,11 @@ export async function saveSettings(patch: Partial<Settings>): Promise<void> {
     applyLanguage(settings)
     set({ settings })
   })
+}
+
+export async function finishSetup(): Promise<void> {
+  await saveSettings({ setupDone: true })
+  set({ setupOpen: false, setupStep: 0, view: 'home' })
 }
 
 export const useActiveProfile = (): Profile | undefined =>

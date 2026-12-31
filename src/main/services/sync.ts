@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readFileSync, watch, writeFileSync } from 'node:
 import { join } from 'node:path'
 import { THEMES, type Theme } from '../../shared/brand.ts'
 import { t } from '../../shared/i18n.ts'
-import type { Notice, Profile, Settings, SyncInfo } from '../../shared/types.ts'
+import { parseServer } from '../../shared/server.ts'
+import type { Notice, Profile, ServerEntry, Settings, SyncInfo } from '../../shared/types.ts'
 import { delay } from '../core/http.ts'
 import { addSecret, launcherLog } from '../core/log.ts'
 import { paths } from '../core/paths.ts'
@@ -16,7 +17,7 @@ import { readState } from './navira/files.ts'
 import { gameDirOf, listProfiles } from './profiles.ts'
 import { getSettings, updateSettings } from './settings.ts'
 import { applyPacks, harvestPacks, type Packs } from './shared-packs.ts'
-import { applyServers, harvestServers, type Server } from './shared-servers.ts'
+import { applyServers, harvestServers, readServers, sharedServers, type Server } from './shared-servers.ts'
 import { CORE_SERVER } from './sync-config.ts'
 import { activeUuid, joinMojang, keyFolder, reconnect } from './socials.ts'
 
@@ -29,7 +30,7 @@ const CHECK_MS = 60_000
 /** Ein langsamer Server darf den Spielstart nicht aufhalten. */
 const LAUNCH_WAIT_MS = 4000
 /** Alles andere hängt am PC, etwa Arbeitsspeicher, Java oder Fenstergröße. */
-const LAUNCHER_KEYS = ['language', 'minimizeOnLaunch', 'discordPresence', 'showSnapshots', 'fullscreen', 'socials', 'sharedOptions', 'sharedServers', 'sharedPacks'] as const satisfies readonly (keyof Settings)[]
+const LAUNCHER_KEYS = ['language', 'minimizeOnLaunch', 'discordPresence', 'showSnapshots', 'fullscreen', 'socials', 'sharedOptions', 'sharedServers', 'sharedPacks', 'joinServer', 'serverAddress'] as const satisfies readonly (keyof Settings)[]
 const LAUNCHER = 'launcher#'
 
 interface Events {
@@ -367,6 +368,19 @@ export async function beforeGame(profile: Profile): Promise<void> {
     writeStartOptions(dir, profile.mcVersion, preset)
     applyOptions(dir)
   })
+}
+
+/** Gemeinsame Serverliste und die der Instanzen, ohne Farbcodes in den Namen */
+export function listServers(profiles: Profile[]): ServerEntry[] {
+  const all = [...(getSettings().sharedServers ? sharedServers() : []), ...profiles.flatMap((p) => {
+    try {
+      return readServers(gameDirOf(p))
+    } catch {
+      return []
+    }
+  })]
+  const valid = all.flatMap((s) => { const at = parseServer(s.ip); return at ? [{ name: s.name.replace(/§./g, '').trim() || at.address, address: at.address }] : [] })
+  return [...new Map(valid.reverse().map((s) => [s.address.toLowerCase(), s])).values()].reverse()
 }
 
 export function afterGame(profile: Profile): void {

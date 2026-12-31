@@ -1,5 +1,6 @@
 import os from 'node:os'
 import { setLanguage } from '../../shared/i18n.ts'
+import { parseServer } from '../../shared/server.ts'
 import type { Settings } from '../../shared/types.ts'
 import { JsonStore } from '../core/store.ts'
 
@@ -23,6 +24,9 @@ const defaults = (): Settings => ({
   sharedOptions: true,
   sharedServers: true,
   sharedPacks: true,
+  joinServer: false,
+  serverAddress: '',
+  lastServer: '',
   activeProfileId: null,
   lastSeenRelease: null,
   setupDone: false
@@ -49,6 +53,7 @@ export function updateSettings(patch: Partial<Settings>): Settings {
   next.height = Math.max(480, Math.round(Number(next.height) || base.height))
   if (next.language !== 'en') next.language = 'de'
   setLanguage(next.language)
+  for (const key of ['serverAddress', 'lastServer'] as const) next[key] = parseServer(String(next[key]))?.address ?? ''
   next.msClientId = String(next.msClientId).trim()
   return store.set(next)
 }

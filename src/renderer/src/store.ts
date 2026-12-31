@@ -5,9 +5,10 @@ import type {
 } from '../../shared/types.ts'
 import { THEMES, type Theme } from '../../shared/brand.ts'
 import { setLanguage, t } from '../../shared/i18n.ts'
+import { serverFor } from '../../shared/server.ts'
 
 export type View = 'home' | 'instances' | 'versions' | 'browse' | 'stats' | 'settings'
-export type Dialog = { type: 'profile'; profile: Profile | null; mcVersion?: string } | { type: 'login' } | { type: 'import' } | null
+export type Dialog = { type: 'profile'; profile: Profile | null; mcVersion?: string } | { type: 'login' } | { type: 'import' } | { type: 'server'; profile: Profile } | null
 
 const MAX_LOGS = 5000
 const TOAST_MS = 6000
@@ -180,6 +181,9 @@ export async function finishSetup(): Promise<void> {
 export const useActiveProfile = (): Profile | undefined =>
   useStore((s) => s.profiles.find((p) => p.id === s.settings?.activeProfileId) ?? s.profiles[0])
 
+/** Server, dem Launch bei dieser Instanz gleich beitritt, sonst leer */
+export const useServer = (profile: Profile | undefined): string => useStore((s) => (profile && s.settings ? serverFor(profile, s.settings) : ''))
+
 /** Die neueste von Navira veröffentlichte Instanz */
 export const latestNavira = (profiles: Profile[]): Profile | undefined =>
   profiles.filter((p) => p.navira).sort((a, b) => b.navira!.published.localeCompare(a.navira!.published))[0]
@@ -196,13 +200,13 @@ export const selectProfile = (id: string): Promise<void> => {
   return saveSettings({ activeProfileId: id })
 }
 
-/** Ohne Anmeldung öffnet sich statt des Spiels die Anmeldung. */
-export async function launchProfile(profile: Profile): Promise<boolean> {
+/** Ohne Anmeldung öffnet sich statt des Spiels die Anmeldung. server: nur für diesen Start, leer = Hauptmenü */
+export async function launchProfile(profile: Profile, server?: string): Promise<boolean> {
   if (!isSignedIn(useStore.getState().accounts)) {
     openDialog({ type: 'login' })
     return false
   }
-  return attempt(t('{0} startet nicht', profile.name), () => api.launch(profile.id))
+  return attempt(t('{0} startet nicht', profile.name), () => api.launch(profile.id, server))
 }
 
 /** Angemeldet heißt: ein aktiver Account, dessen Anmeldung nicht abgelaufen ist. */

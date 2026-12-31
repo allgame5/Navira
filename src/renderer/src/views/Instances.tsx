@@ -1,4 +1,4 @@
-import { Download, FolderOpen, Import, LayoutGrid, List, Package, Play, Plus, RefreshCw, Search, Settings as Gear, Square, Star } from 'lucide-react'
+import { Download, FolderOpen, Import, LayoutGrid, List, Package, Play, Plus, RefreshCw, Search, Server, Settings as Gear, Square, Star } from 'lucide-react'
 import { useState } from 'react'
 import { t } from '../../../shared/i18n.ts'
 import { LOADER_NAMES, type NaviraOffer, type Profile } from '../../../shared/types.ts'
@@ -6,7 +6,7 @@ import { ProgressCard } from '../components/ProgressCard.tsx'
 import { Button, Empty, IconButton } from '../components/ui.tsx'
 import { formatDate, formatDuration } from '../format.ts'
 import { imageUrl } from '../images.ts'
-import { api, attempt, installOffer, latestNavira, launchProfile, loadOffers, openDialog, selectProfile, setView, useActiveProfile, useStore } from '../store.ts'
+import { api, attempt, installOffer, latestNavira, launchProfile, loadOffers, openDialog, selectProfile, setView, useActiveProfile, useServer, useStore } from '../store.ts'
 import { usePageWheel } from '../wheel.ts'
 
 const PREVIEW = 4
@@ -108,11 +108,13 @@ function Details({ profile: p, pinned }: { profile: Profile; pinned: boolean }) 
   const status = useStore((s) => s.games[p.id]?.status ?? 'idle')
   const busy = useStore((s) => Object.values(s.games).some((g) => g.status === 'preparing'))
   const outdated = useStore((s) => s.offers.some((o) => o.profileId === p.id && o.outdated))
+  const server = useServer(p)
   const rows = [
     ['Minecraft', p.mcVersion],
     [t('Loader'), p.loaderVersion ? `${LOADER_NAMES[p.loader]} ${p.loaderVersion}` : LOADER_NAMES[p.loader]],
     [t('Zuletzt gespielt'), p.lastPlayed ? formatDate(p.lastPlayed) : t('Noch nie')],
-    [t('Spielzeit'), p.playTimeSec ? formatDuration(p.playTimeSec) : '–']
+    [t('Spielzeit'), p.playTimeSec ? formatDuration(p.playTimeSec) : '–'],
+    ...(server ? [[t('Server'), server]] : [])
   ]
   return (
     <section aria-label={p.name} className="glass relative shrink-0 overflow-hidden rounded-2xl">
@@ -126,7 +128,7 @@ function Details({ profile: p, pinned }: { profile: Profile; pinned: boolean }) 
           {rows.map(([label, value]) => (
             <div key={label}>
               <dt className="text-xs text-muted">{label}</dt>
-              <dd className="text-sm font-semibold">{value}</dd>
+              <dd className="max-w-56 truncate text-sm font-semibold">{value}</dd>
             </div>
           ))}
         </dl>
@@ -139,6 +141,7 @@ function Details({ profile: p, pinned }: { profile: Profile; pinned: boolean }) 
           {outdated && status === 'idle' && (
             <Button className="bg-black/40!" disabled={busy} title={t('Passiert sonst beim nächsten Start.')} onClick={() => attempt(t('{0} nicht aktualisiert', p.name), () => api.updateNavira(p.id))}><RefreshCw size={16} /> {t('Aktualisieren')}</Button>
           )}
+          {status === 'idle' && <IconButton label={t('Server beitreten')} className="rim size-10! bg-black/40" disabled={busy} onClick={() => openDialog({ type: 'server', profile: p })}><Server size={17} /></IconButton>}
           <Button className="bg-black/40!" onClick={() => setView('browse')}><Package size={16} /> {t('Mods und Packs')}</Button>
           <IconButton label={t('{0} bearbeiten', p.name)} className="rim size-10! bg-black/40" onClick={() => openDialog({ type: 'profile', profile: p })}><Gear size={17} /></IconButton>
           <IconButton label={t('Ordner von {0} öffnen', p.name)} className="rim size-10! bg-black/40" onClick={() => attempt(t('Ordner nicht geöffnet'), () => api.openProfileFolder(p.id))}><FolderOpen size={17} /></IconButton>

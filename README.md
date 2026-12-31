@@ -99,6 +99,12 @@ die Serverliste (`shared-servers.ts`, liegt im gemeinsamen Ordner und geht über
 Shader (`shared-packs.ts`, harte Links aus `shared/`, Gelöschtes bleibt 30 Tage in `shared/removed/`). Modpacks und eigene Spielordner
 machen nicht mit, Packs aus übernommenen Instanzen auch nicht. Je Instanz lässt sich das umstellen.
 
+## Direkt auf einen Server
+
+Das Server-Symbol neben „Launch“ startet eine Instanz und tritt gleich einem Server bei. Zur Wahl stehen die Server aus der Serverliste
+oder eine eigene Adresse. Unter Einstellungen → Server gilt das auf Wunsch für jeden Start, jede Instanz kann davon abweichen.
+`services/join.ts` baut die Argumente: ab Minecraft 1.20 Quick Play, davor `--server` und `--port`. Vor 1.6 geht es nicht.
+
 ## Einrichtung
 
 Bei einer neuen Installation führt `views/Setup.tsx` einmal durch Design, Übernahme, erste Instanz und Sync. Ob das erledigt ist, steht

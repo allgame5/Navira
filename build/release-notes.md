@@ -1,3 +1,4 @@
+- Neu: Direkt aus dem Launcher einem Server beitreten, über das Server-Symbol neben Launch. Unter Einstellungen → Server geht das auch bei jedem Start
 - Der NoRisk Client hat jetzt einen eigenen Import mit Namen, Version, Loader, Arbeitsspeicher, Spielzeit und deinen Mods
 - Der Import durchsucht jetzt den ganzen PC und findet Instanzen auch von Launchern und Clients, die er nicht kennt. Er erkennt sie an den Dateien von Minecraft
 - Ist eine Version nur geschätzt, lässt sie sich vor dem Übernehmen ändern

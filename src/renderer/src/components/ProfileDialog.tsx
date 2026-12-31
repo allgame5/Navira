@@ -4,6 +4,7 @@ import { LOADER_NAMES, LOADERS, type LoaderVersion, type Profile, type ProfileIn
 import { formatRam } from '../format.ts'
 import { imageUrl, PRESETS } from '../images.ts'
 import { api, attempt, latestNavira, openDialog, selectProfile, useStore } from '../store.ts'
+import { ServerField } from './ServerDialog.tsx'
 import { Button, Field, IconButton, Modal, Segmented, Toggle } from './ui.tsx'
 import { t } from '../../../shared/i18n.ts'
 
@@ -34,9 +35,11 @@ export function ProfileDialog({ profile, mcVersion }: { profile: Profile | null;
         gameDir: null,
         jvmArgs: '',
         group: null,
-        shared: null
+        shared: null,
+        server: null
       }
   )
+  const [join, setJoin] = useState(!!form.server)
   const groups = [...new Set(useStore((s) => s.profiles).flatMap((p) => p.group ?? []))].sort()
   const change = (patch: Partial<ProfileInput>): void => setForm((f) => ({ ...f, ...patch }))
   const close = (): void => openDialog(null)
@@ -175,6 +178,16 @@ export function ProfileDialog({ profile, mcVersion }: { profile: Profile | null;
             label={t('Gemeinsame Einstellungen')} hint={form.gameDir ? t('Geht nur ohne eigenen Spielordner.') : t('Tasten, Grafik und Serverliste wie in den anderen Instanzen.')}
             disabled={!!form.gameDir} checked={!form.gameDir && (form.shared ?? !profile?.pack)} onChange={(shared) => change({ shared })}
           />
+        </div>
+
+        <div className="col-span-2 space-y-3">
+          <span className="mb-1.5 block text-sm font-semibold">{t('Launch führt')}</span>
+          <Segmented
+            value={form.server === null ? 'default' : join ? 'server' : 'menu'}
+            onChange={(to) => { setJoin(to === 'server'); change({ server: to === 'default' ? null : to === 'menu' ? '' : settings.lastServer || settings.serverAddress }) }}
+            options={[{ value: 'default', label: t('Wie in den Einstellungen') }, { value: 'menu', label: t('Ins Hauptmenü') }, { value: 'server', label: t('Auf einen Server') }]}
+          />
+          {join && <ServerField label={t('Serveradresse')} value={form.server ?? ''} profileId={profile?.id ?? null} onCommit={(server) => change({ server })} />}
         </div>
 
         <div className="col-span-2 space-y-3">

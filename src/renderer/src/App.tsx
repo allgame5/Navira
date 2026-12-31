@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { LoginDialog } from './components/LoginDialog.tsx'
 import { ImportDialog } from './components/Import.tsx'
 import { ProfileDialog } from './components/ProfileDialog.tsx'
+import { ServerDialog } from './components/ServerDialog.tsx'
 import { Toasts } from './components/Toasts.tsx'
 import { SocialsPanel } from './components/Socials.tsx'
 import { TopBar } from './components/TopBar.tsx'
@@ -72,6 +73,7 @@ export function App() {
       {dialog?.type === 'profile' && <ProfileDialog profile={dialog.profile} mcVersion={dialog.mcVersion} />}
       {dialog?.type === 'login' && <LoginDialog />}
       {dialog?.type === 'import' && <ImportDialog />}
+      {dialog?.type === 'server' && <ServerDialog profile={dialog.profile} />}
       <Toasts />
     </div>
   )

@@ -116,10 +116,11 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
     listLoaderVersions: (loader, v) => listLoaderVersions(loader, v),
     installVersion: (v) => game.installVersion(v),
 
-    launch: async (id) => {
-      await game.launch(id)
+    launch: async (id, server) => {
+      await game.launch(id, server)
       if (settings.getSettings().minimizeOnLaunch) window().minimize()
     },
+    listServers: async (id) => sync.listServers(id ? [profiles.getProfile(id)] : profiles.listProfiles()),
     repair: (id) => game.repair(id),
     cancelJob: async () => game.cancelJob(),
     stopGame: async (id) => game.stopGame(id),

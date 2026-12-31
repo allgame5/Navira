@@ -45,6 +45,8 @@ export interface Profile {
   group: string | null
   /** Macht bei Tasten, Einstellungen und Serverliste mit. null = ja, außer bei Modpacks */
   shared: boolean | null
+  /** Server, dem Launch gleich beitritt. null = wie in den Einstellungen, leer = Hauptmenü */
+  server: string | null
   createdAt: number
   lastPlayed: number | null
   playTimeSec: number
@@ -52,7 +54,7 @@ export interface Profile {
 
 export type ProfileInput = Pick<
   Profile,
-  'name' | 'subtitle' | 'mcVersion' | 'loader' | 'loaderVersion' | 'ramMb' | 'image' | 'gameDir' | 'jvmArgs' | 'group' | 'shared'
+  'name' | 'subtitle' | 'mcVersion' | 'loader' | 'loaderVersion' | 'ramMb' | 'image' | 'gameDir' | 'jvmArgs' | 'group' | 'shared' | 'server'
 >
 
 /** Instanz eines anderen Launchers, die sich übernehmen lässt */
@@ -95,6 +97,9 @@ export interface NaviraOffer {
   outdated: boolean
 }
 
+/** Eintrag aus der Serverliste von Minecraft */
+export interface ServerEntry { name: string; address: string }
+
 export interface Settings {
   ramMb: number
   javaPath: string | null
@@ -114,6 +119,11 @@ export interface Settings {
   sharedServers: boolean
   /** Resource Packs und Shader in allen Instanzen bereitlegen */
   sharedPacks: boolean
+  /** Launch tritt gleich serverAddress bei, statt ins Hauptmenü zu führen */
+  joinServer: boolean
+  serverAddress: string
+  /** Zuletzt von Hand eingegebene Adresse */
+  lastServer: string
   activeProfileId: string | null
   lastSeenRelease: string | null
   /** Die Einrichtungshilfe nach der Installation ist erledigt. */
@@ -322,7 +332,10 @@ export interface Api {
   listLoaderVersions(loader: Loader, mcVersion: string): Promise<LoaderVersion[]>
   installVersion(mcVersion: string): Promise<void>
 
-  launch(profileId: string): Promise<void>
+  /** server: Adresse, leer = Hauptmenü. Ohne Angabe gilt, was für die Instanz oder in den Einstellungen gewählt ist. */
+  launch(profileId: string, server?: string): Promise<void>
+  /** Bekannte Server der Instanz, null = aus allen Instanzen */
+  listServers(profileId: string | null): Promise<ServerEntry[]>
   repair(profileId: string): Promise<void>
   cancelJob(): Promise<void>
   stopGame(profileId: string): Promise<void>
@@ -406,7 +419,7 @@ export const API_METHODS = [
   'listImports', 'discoverImports', 'pickImportFolder', 'importProfiles',
   'listNavira', 'installNavira', 'updateNavira',
   'listVersions', 'listLoaderVersions', 'installVersion',
-  'launch', 'repair', 'cancelJob', 'stopGame', 'getGameStates',
+  'launch', 'listServers', 'repair', 'cancelJob', 'stopGame', 'getGameStates',
   'listAccounts', 'login', 'cancelLogin', 'selectAccount', 'removeAccount',
   'listJava', 'pickJava',
   'getLogs', 'clearLogs', 'exportLogs', 'listCrashes', 'readCrash', 'listSessions',

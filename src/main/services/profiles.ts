@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { t } from '../../shared/i18n.ts'
+import { parseServer } from '../../shared/server.ts'
 import { LOADERS, type PlaySession, type Profile, type ProfileInput } from '../../shared/types.ts'
 import { paths } from '../core/paths.ts'
 import { JsonStore } from '../core/store.ts'
@@ -36,6 +37,7 @@ export function upgradeProfile(p: Profile & { fabricVersion?: string | null }): 
     importedFrom: p.importedFrom ?? null,
     group: p.group === undefined ? formerGroup(p) : p.group,
     shared: p.shared ?? null,
+    server: p.server ?? null,
     image: REPLACED_IMAGES[p.image] ?? p.image,
     subtitle: p.image === 'preset:frost' && p.subtitle === OLD_FROST_TEXT ? CITY_TEXT : p.subtitle
   }
@@ -61,6 +63,8 @@ function sanitize(input: ProfileInput): ProfileInput {
   if (!input.mcVersion) throw new Error(t('Bitte wähle eine Minecraft-Version.'))
   if (input.gameDir && !isAbsolute(input.gameDir)) throw new Error(t('Der Spielordner muss ein vollständiger Pfad sein.'))
   if (!/^(preset:[a-z]+|file:[\w-]+\.\w+)$/.test(input.image)) throw new Error(t('Ungültiges Bild.'))
+  const server = typeof input.server === 'string' ? input.server.trim() : null
+  if (server && !parseServer(server)) throw new Error(t('Das ist keine gültige Serveradresse.'))
   const loader = LOADERS.includes(input.loader) ? input.loader : 'vanilla'
   return {
     name,
@@ -73,7 +77,8 @@ function sanitize(input: ProfileInput): ProfileInput {
     gameDir: input.gameDir || null,
     jvmArgs: String(input.jvmArgs ?? '').trim(),
     group: String(input.group ?? '').trim().slice(0, 30) || null,
-    shared: typeof input.shared === 'boolean' ? input.shared : null
+    shared: typeof input.shared === 'boolean' ? input.shared : null,
+    server: server ? parseServer(server)!.address : server
   }
 }
 

@@ -95,7 +95,8 @@ async function importOne(id: string, f: Found, favorite: boolean, index: number,
     gameDir: null,
     jvmArgs: f.jvmArgs,
     group: f.launcher || null,
-    shared: null
+    shared: null,
+    server: null
   }, { id: randomUUID(), favorite, importedFrom: id, lastPlayed: f.lastPlayed, playTimeSec: Math.round(f.playTimeSec) })
   const dir = join(paths.instances, profile.id)
   try {

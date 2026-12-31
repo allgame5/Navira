@@ -1,11 +1,11 @@
-import { ArrowRight, Download, Play, SlidersHorizontal, Square } from 'lucide-react'
+import { ArrowRight, Download, Play, Server, SlidersHorizontal, Square } from 'lucide-react'
 import { useRef, type WheelEvent } from 'react'
 import { t } from '../../../shared/i18n.ts'
 import { LOADER_NAMES } from '../../../shared/types.ts'
 import { ProgressCard } from '../components/ProgressCard.tsx'
 import { Button } from '../components/ui.tsx'
 import { imageUrl } from '../images.ts'
-import { api, homeProfiles, installOffer, launchProfile, openDialog, selectProfile, setView, useActiveProfile, useStore } from '../store.ts'
+import { api, homeProfiles, installOffer, launchProfile, openDialog, selectProfile, setView, useActiveProfile, useServer, useStore } from '../store.ts'
 import { usePageWheel } from '../wheel.ts'
 
 /** Zeigt nur die neueste Instanz von Navira und die Favoriten. Alles andere steht unter „Instanzen“. */
@@ -18,6 +18,7 @@ export function Home() {
   const shown = homeProfiles(profiles)
   const active = shown.find((p) => p.id === selected?.id) ?? shown[0]
   const status = active ? (games[active.id]?.status ?? 'idle') : 'idle'
+  const server = useServer(active)
   const busy = Object.values(games).some((g) => g.status === 'preparing')
   const cards = useRef<HTMLDivElement>(null)
   const pageWheel = usePageWheel('down', () => setView('instances'))
@@ -49,6 +50,18 @@ export function Home() {
                   <Play size={16} fill="currentColor" /> {status === 'preparing' ? t('Startet …') : 'Launch'}
                 </Button>
               )}
+              {status === 'idle' && (
+                <button
+                  type="button"
+                  aria-label={t('Server beitreten')}
+                  title={t('Server beitreten')}
+                  disabled={busy}
+                  onClick={() => openDialog({ type: 'server', profile: active })}
+                  className="pill grid size-11 place-items-center rounded-lg bg-black/35! transition hover:bg-white/18! disabled:opacity-45"
+                >
+                  <Server size={19} />
+                </button>
+              )}
               <button
                 type="button"
                 aria-label={t('Instanz bearbeiten')}
@@ -59,6 +72,7 @@ export function Home() {
                 <SlidersHorizontal size={19} />
               </button>
             </div>
+            {server && status === 'idle' && <p className="mt-2.5 truncate text-sm font-medium text-ink/80 drop-shadow">{t('Launch tritt direkt {0} bei.', server)}</p>}
           </div>
         ) : offer && !profiles.length ? (
           <div className="animate-rise max-w-2xl">

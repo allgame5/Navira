@@ -25,12 +25,15 @@ const toServer = (c: Compound): Server => {
   return { name: textOf(c, 'name'), ip: textOf(c, 'ip'), ...(textures === undefined ? {} : { acceptTextures: textures }) }
 }
 
-function shared(): Server[] {
+export function sharedServers(): Server[] {
   const { servers } = readShared(SHARED)
   return Array.isArray(servers)
     ? (servers as unknown[]).filter((s): s is Server => typeof (s as Server | null)?.ip === 'string' && typeof (s as Server).name === 'string').slice(0, MAX_SERVERS)
     : []
 }
+
+/** Server, die in der Liste dieser Instanz zu sehen sind */
+export const readServers = (dir: string): Server[] => unique(load(dir).list.filter((c) => !isHidden(c)).map(toServer))
 
 const unique = (list: Server[]): Server[] => [...new Map(list.filter((s) => s.ip).map((s) => [s.ip.toLowerCase(), s])).values()]
 const same = (a: Server[], b: Server[]): boolean => JSON.stringify(a) === JSON.stringify(b)
@@ -41,8 +44,8 @@ const same = (a: Server[], b: Server[]): boolean => JSON.stringify(a) === JSON.s
  */
 export function harvestServers(dir: string, base: Server[] | undefined): void {
   if (!existsSync(join(dir, 'servers.dat'))) return
-  const now = unique(load(dir).list.filter((c) => !isHidden(c)).map(toServer))
-  const before = shared()
+  const now = readServers(dir)
+  const before = sharedServers()
   if (base && same(now, base)) return
   const mine = new Set(now.map((s) => s.ip.toLowerCase()))
   const old = new Set(base?.map((s) => s.ip.toLowerCase()))
@@ -54,7 +57,7 @@ export function harvestServers(dir: string, base: Server[] | undefined): void {
 
 /** Schreibt die gemeinsame Liste in die Instanz und gibt sie als neuen Stand zurück. */
 export function applyServers(dir: string): Server[] | undefined {
-  const list = shared()
+  const list = sharedServers()
   if (!list.length && !('servers' in readShared(SHARED))) return undefined
   const { root, list: before } = load(dir)
   const known = new Map(before.map((c) => [textOf(c, 'ip').toLowerCase(), c]))

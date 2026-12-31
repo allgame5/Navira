@@ -6,6 +6,7 @@ import { Avatar, Button, Field, Page, Toggle } from '../components/ui.tsx'
 import { RamSlider } from '../components/ProfileDialog.tsx'
 import { LanguagePicker } from '../components/LanguagePicker.tsx'
 import { SyncSettings } from '../components/SyncSettings.tsx'
+import { ServerField } from '../components/ServerDialog.tsx'
 import { ThemePicker } from '../components/ThemePicker.tsx'
 import { api, attempt, openDialog, saveSettings, setView, useStore } from '../store.ts'
 import { t } from '../../../shared/i18n.ts'
@@ -73,6 +74,10 @@ export function SettingsView() {
                 </div>
               )}
               <Toggle label={t('Launcher beim Start minimieren')} checked={settings.minimizeOnLaunch} onChange={(minimizeOnLaunch) => saveSettings({ minimizeOnLaunch })} />
+            </Section>
+            <Section title={t('Server')}>
+              <Toggle label={t('Direkt einem Server beitreten')} hint={t('Launch überspringt das Hauptmenü. Jede Instanz kann etwas anderes festlegen.')} checked={settings.joinServer} onChange={(joinServer) => saveSettings({ joinServer })} />
+              {settings.joinServer && <ServerField label={t('Serveradresse')} hint={t('Leer führt weiter ins Hauptmenü. Geht ab Minecraft 1.6.')} value={settings.serverAddress} profileId={null} onCommit={(serverAddress) => saveSettings({ serverAddress })} />}
             </Section>
             <Section title={t('Umzug und Hilfe')}>
               <p className="text-sm leading-relaxed text-muted">{t('Hol Instanzen aus anderen Launchern herüber oder geh die Einrichtung noch einmal durch.')}</p>

@@ -59,7 +59,8 @@ export async function installNavira(id: string, report: Report, signal: AbortSig
     gameDir: null,
     jvmArgs: preset?.jvmArgs ?? '',
     group: null,
-    shared: null
+    shared: null,
+    server: null
   }, { id: randomUUID(), favorite: true, navira: { id: manifest.id, published: manifest.published } })
   try {
     await apply(profile, manifest, report, signal)

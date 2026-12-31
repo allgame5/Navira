@@ -8,12 +8,14 @@ import { listCrashes } from './crashes.ts'
 import { importProfiles } from './import/index.ts'
 import { install, type InstallRequest, type Installation } from './installer.ts'
 import { windowlessJava } from './java.ts'
+import { joinArguments } from './join.ts'
 import { installModpack } from './modpack.ts'
 import { installNavira, updateNavira } from './navira/index.ts'
 import { gameDirOf, getProfile, recordSession } from './profiles.ts'
 import { clampRam, getSettings } from './settings.ts'
 import { adoptOptions, afterGame, beforeGame, gameEnv } from './sync.ts'
 import { t } from '../../shared/i18n.ts'
+import { parseServer, serverFor } from '../../shared/server.ts'
 
 export interface GameEvents {
   progress(p: Progress | null): void
@@ -153,8 +155,11 @@ export const repair = (id: string): Promise<void> => {
   })
 }
 
-export const launch = (id: string): Promise<void> => {
+/** server: Adresse, leer = Hauptmenü, ohne Angabe wie eingestellt */
+export const launch = (id: string, server?: string): Promise<void> => {
   const profile = getProfile(id)
+  const target = server ?? serverFor(profile, getSettings())
+  if (server && !parseServer(server)) return Promise.reject(new Error(t('Das ist keine gültige Serveradresse.')))
   if (running.has(id)) return Promise.reject(new Error(t('{0} läuft bereits.', profile.name)))
   return exclusive(id, async (signal) => {
     const report = progressReporter(id)
@@ -165,17 +170,23 @@ export const launch = (id: string): Promise<void> => {
       report(t('Navira-Mods werden geprüft'))
       await updateNavira(profile, report, signal)
     }
+    const join = target ? await joinArguments(installation.version, target) : []
+    if (!join) {
+      const text = t('Minecraft {0} kann nicht direkt einem Server beitreten.', profile.mcVersion)
+      if (server) throw new Error(text)
+      launcherLog('WARN', text)
+    }
     report(t('Einstellungen werden abgeglichen'))
     await beforeGame(profile)
     // Nach einem langen Download erneut holen, damit das Token beim Start sicher gültig ist.
     const session = await activeSession()
     signal.throwIfAborted()
     report(t('Minecraft wird gestartet'))
-    await start(profile, installation, session)
+    await start(profile, installation, session, join ?? [])
   }, { profile, since: Date.now() })
 }
 
-async function start(profile: Profile, installation: Installation, session: Awaited<ReturnType<typeof activeSession>>): Promise<void> {
+async function start(profile: Profile, installation: Installation, session: Awaited<ReturnType<typeof activeSession>>, join: string[]): Promise<void> {
   const settings = getSettings()
   const gameDir = gameDirOf(profile)
   const { jvm, mainClass, game } = buildCommand(installation, session, {
@@ -186,7 +197,7 @@ async function start(profile: Profile, installation: Installation, session: Awai
     height: settings.height,
     fullscreen: settings.fullscreen
   })
-  const child = spawn(windowlessJava(installation.javaPath), [...jvm, mainClass, ...game], {
+  const child = spawn(windowlessJava(installation.javaPath), [...jvm, mainClass, ...game, ...join], {
     cwd: gameDir,
     env: { ...process.env, ...gameEnv() },
     stdio: ['ignore', 'pipe', 'pipe']

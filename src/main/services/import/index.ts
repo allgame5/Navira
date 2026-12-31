@@ -11,7 +11,8 @@ import { latestRelease, listVersions } from '../manifest.ts'
 import { addProfile, listProfiles, newProfile } from '../profiles.ts'
 import { totalRamMb } from '../settings.ts'
 import { copyGameDir } from './copy.ts'
-import { findAll, inspect, type Found } from './sources.ts'
+import { discover, otherDrives } from './discover.ts'
+import { defaultPlaces, findAll, inspect, type Found } from './sources.ts'
 
 const IMAGES = ['campfire', 'bridge', 'city', 'camp', 'coral', 'bamboo', 'autumn', 'dropper']
 /** So viele übernommene Instanzen kommen gleich auf die Startseite. */
@@ -20,7 +21,7 @@ const PINNED = 3
 const LATEST_WAIT_MS = 4000
 
 /** Die Oberfläche nennt nur diese Kennungen, nie einen Pfad. */
-const known = new Map<string, Found>()
+const candidates = new Map<string, Found>()
 
 const idOf = (f: Found): string => createHash('sha256').update(`${f.dir}|${f.name}|${f.mcVersion}|${f.loader}`.toLowerCase()).digest('hex').slice(0, 24)
 
@@ -35,9 +36,9 @@ async function describe(list: Found[]): Promise<ImportCandidate[]> {
   for (const f of own) if (versions.size && !versions.has(f.mcVersion)) f.mcVersion = ''
   own.sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0) || a.name.localeCompare(b.name))
   return Promise.all(own.map(async ({ id, ...f }): Promise<ImportCandidate> => {
-    known.set(id, f)
+    candidates.set(id, f)
     return {
-      id, launcher: f.launcher, name: f.name, mcVersion: f.mcVersion, loader: f.loader, lastPlayed: f.lastPlayed, imported: taken.has(id),
+      id, launcher: f.launcher, name: f.name, mcVersion: f.mcVersion, guessed: !!f.guessed, loader: f.loader, lastPlayed: f.lastPlayed, imported: taken.has(id),
       mods: f.loader === 'vanilla' ? 0 : await count(f.modsDir ?? join(f.dir, 'mods'), (n) => /\.jar(\.disabled)?$/i.test(n)),
       worlds: await count(join(f.dir, 'saves'), (n) => !n.startsWith('.'))
     }
@@ -49,6 +50,20 @@ const latest = (): Promise<string | null> => soon(latestRelease(), null)
 
 /** Instanzen anderer Launcher auf diesem PC, zuletzt gespielte zuerst */
 export const listImports = async (): Promise<ImportCandidate[]> => describe(await findAll(await latest(), undefined, (text) => launcherLog('WARN', text)))
+
+let searching: Promise<ImportCandidate[]> | null = null
+
+/** Alles, was die gezielte Suche nicht findet. Läuft sie schon, warten beide auf dasselbe Ergebnis. */
+export function discoverImports(): Promise<ImportCandidate[]> {
+  searching ??= (async () => {
+    const places = defaultPlaces()
+    const known = [...new Set([...candidates.values()].flatMap((f) => [f.dir, ...(f.modsDir ? [f.modsDir] : [])]))]
+    const { list, complete } = await discover({ places, drives: otherDrives(places.platform), known, skip: [paths.root, ...['Nivra Launcher', 'Basalt Launcher'].map((n) => join(places.appData, n)), ...listProfiles().flatMap((p) => p.gameDir ?? [])] })
+    if (!complete) launcherLog('INFO', t('Suche nach Instanzen nach einem Teil der Ordner beendet, sie dauerte zu lange.'))
+    return describe(list)
+  })().finally(() => { searching = null })
+  return searching
+}
 
 /** Ein Ordner, den die Suche nicht kennt */
 export async function inspectFolder(dir: string): Promise<ImportCandidate[]> {
@@ -98,8 +113,8 @@ export async function importProfiles(
   picks: ImportPick[], report: (stage: string, p?: DownloadProgress) => void, signal: AbortSignal
 ): Promise<{ done: Profile[]; failed: string[] }> {
   const picked = picks.flatMap(({ id, mcVersion }) => {
-    const f = known.get(id)
-    return f ? [[id, { ...f, mcVersion: f.mcVersion || String(mcVersion ?? '') }] as const] : []
+    const f = candidates.get(id)
+    return f ? [[id, { ...f, mcVersion: (f.guessed || !f.mcVersion) && mcVersion ? String(mcVersion) : f.mcVersion }] as const] : []
   })
   if (!picked.length) throw new Error(t('Wähle zuerst mindestens eine Instanz aus.'))
   const done: Profile[] = []

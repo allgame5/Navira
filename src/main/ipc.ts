@@ -101,6 +101,7 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
     pickFolder: () => pick({ title: t('Spielordner wählen'), properties: ['openDirectory', 'createDirectory'] }),
 
     listImports: () => imports.listImports(),
+    discoverImports: () => imports.discoverImports(),
     pickImportFolder: async () => {
       const dir = await pick({ title: t('Ordner einer Instanz oder eines Launchers wählen'), properties: ['openDirectory', 'showHiddenFiles'] })
       return dir ? imports.inspectFolder(dir) : null

@@ -2,7 +2,8 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { lunar, lunarRoot, sharedClients } from './clients.ts'
-import { found, isDir, isGameDir, lastLog, subfolders, UNKNOWN, type Found } from './common.ts'
+import { found, isDir, isGameDir, subfolders, type Found } from './common.ts'
+import { guess } from './guess.ts'
 import { atlauncher, curseforge, modrinth, official, prism, prismRoot } from './launchers.ts'
 import {
   betacraftRoot, everyVersion, ftb, ftbRoot, gdlauncher, gdlauncherOld, gdlauncherRoot, hmclRoot, isHmclHome, isolated, mojo, technic, technicRoot, tlauncherRoot, xmcl, xmclRoot
@@ -10,21 +11,22 @@ import {
 
 export type { Found } from './common.ts'
 
-/** Ohne Angaben eines Launchers bleibt nur das letzte Protokoll. Sagt auch das nichts, wählt der Nutzer die Version. */
+/** Ohne Angaben eines Launchers zählen Protokoll, Welten und Mods. Sagt nichts davon etwas, wählt der Nutzer die Version. */
 function plain(dir: string): Found | null {
   if (!isGameDir(dir)) return null
   const name = /^\.?minecraft$/i.test(basename(dir)) ? basename(dirname(dir)) : basename(dir)
-  return found('', { name, dir, ...(lastLog(dir) ?? UNKNOWN) })
+  const { sure, name: own, ...version } = guess(dir)
+  return found('', { name: own ?? name, dir, ...version }, { guessed: !sure })
 }
 
 /** Eine einzelne Instanz. Die Dateien unterscheiden sich am Inhalt, auch wenn mehrere Launcher sie instance.json nennen. */
-const known = (d: string): Found | null =>
+export const knownInstance = (d: string): Found | null =>
   prism(d) ?? curseforge(d) ?? atlauncher(d) ?? gdlauncher(d) ?? xmcl(d) ?? ftb(d) ?? mojo(d) ?? technic(d) ?? gdlauncherOld(d) ??
   (/[\\/]\.lunarclient[\\/]profiles$/.test(dirname(d)) ? lunar(d) : null)
 
 /** Eine Instanz, der Ordner eines Launchers oder ein Ordner voller Instanzen */
 export async function inspect(dir: string, latest: string | null): Promise<Found[]> {
-  const single = known(dir)
+  const single = knownInstance(dir)
   if (single) return [single]
   const isPrism = ['prismlauncher.cfg', 'polymc.cfg', 'multimc.cfg'].some((f) => existsSync(join(dir, f)))
   // Von einem Android-Gerät kopiert liegt .minecraft eine Ebene tiefer.
@@ -34,7 +36,7 @@ export async function inspect(dir: string, latest: string | null): Promise<Found
     () => modrinth(dir), () => (isPrism ? prismRoot(dir, 'Prism Launcher') : []), () => gdlauncherRoot(dir), () => xmclRoot(dir), () => ftbRoot(dir), () => technicRoot(dir),
     () => betacraftRoot(dir), () => lunarRoot(dir), () => (isHmclHome(dir) ? hmclRoot(join(dir, '.hmcl'), dir) : []),
     () => [...official(dir, latest, android), ...isolated(dir, android)], () => [...official(inner, latest, android), ...isolated(inner, android)],
-    () => ['.', 'instances', 'Instances', join('minecraft', 'Instances'), 'profiles', 'modpacks'].map((p) => subfolders(join(dir, p)).flatMap((d) => known(d) ?? [])).find((l) => l.length) ?? [],
+    () => ['.', 'instances', 'Instances', join('minecraft', 'Instances'), 'profiles', 'modpacks'].map((p) => subfolders(join(dir, p)).flatMap((d) => knownInstance(d) ?? [])).find((l) => l.length) ?? [],
     () => everyVersion(dir, android ?? ''), () => everyVersion(inner, android ?? ''), () => everyVersion(join(dir, 'gamedir'), android ?? ''),
     () => [plain(dir) ?? plain(inner) ?? []].flat(),
     () => subfolders(dir).flatMap((d) => plain(d) ?? [])

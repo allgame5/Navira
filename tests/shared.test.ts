@@ -66,6 +66,8 @@ test('Packs: überall da, nur einmal auf der Platte, Löschen gilt überall und 
   for (const d of [a, b]) mkdirSync(join(d, 'resourcepacks'), { recursive: true })
   writeFileSync(pack(a), 'eins')
   writeFileSync(join(b, 'resourcepacks', 'b.zip'), 'zwei')
+  // Von gestern, damit jede Änderung der Zeit auffällt
+  for (const f of [pack(a), pack(b, 'b.zip')]) utimesSync(f, new Date(), new Date(Date.now() - 86_400_000))
   harvestPacks(a)
   let knownA = applyPacks(a)
   harvestPacks(b)
@@ -102,5 +104,5 @@ test('Packs: überall da, nur einmal auf der Platte, Löschen gilt überall und 
   harvestPacks(a, knownA)
   applyPacks(a, knownA)
   assert.equal(existsSync(pack(a, 'b.zip')), false)
-  assert.ok(existsSync(join(paths.root, 'shared', 'removed', 'resourcepacks-b.zip')))
+  assert.ok(existsSync(join(paths.root, 'shared', 'removed', new Date().toISOString().slice(0, 10), 'resourcepacks-b.zip')))
 })

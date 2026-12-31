@@ -43,21 +43,25 @@ function place(from: string, to: string): void {
   renameSync(temp, to)
 }
 
-/** Gelöschtes liegt noch 30 Tage bereit, falls es ein Versehen war. */
+const removed = (): string => join(root(), 'removed')
+
+/**
+ * Gelöschtes liegt noch 30 Tage bereit, falls es ein Versehen war. Der Tag steht im Ordnernamen: Die Zeit an der Datei zu ändern,
+ * träfe über den harten Link auch die Packs in allen Instanzen, und das Gelöschte käme als neu zurück.
+ */
 function remove(path: string): void {
-  const bin = join(root(), 'removed')
-  mkdirSync(bin, { recursive: true })
-  const target = join(bin, path.replace('/', '-'))
+  const target = join(removed(), new Date().toISOString().slice(0, 10), path.replace('/', '-'))
+  mkdirSync(join(target, '..'), { recursive: true })
   rmSync(target, { force: true })
   renameSync(join(root(), path), target)
-  const now = new Date()
-  utimesSync(target, now, now)
 }
 
 function tidy(): void {
-  const bin = join(root(), 'removed')
-  if (!existsSync(bin)) return
-  for (const f of readdirSync(bin)) if (statSync(join(bin, f)).mtimeMs < Date.now() - KEEP_REMOVED_MS) rmSync(join(bin, f), { force: true })
+  if (!existsSync(removed())) return
+  for (const f of readdirSync(removed())) {
+    const day = Date.parse(f)
+    if ((Number.isNaN(day) ? statSync(join(removed(), f)).mtimeMs : day) < Date.now() - KEEP_REMOVED_MS) rmSync(join(removed(), f), { recursive: true, force: true })
+  }
 }
 
 /** Übernimmt neue, ersetzte und gelöschte Packs aus einer Instanz. known = der Stand beim letzten Abgleich */

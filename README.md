@@ -84,6 +84,8 @@ Das Original bleibt unverändert, übernommene Instanzen landen in einer Gruppe 
 | `launchers.ts` | Minecraft Launcher, SKLauncher, Prism, PolyMC, MultiMC, CurseForge, Modrinth App, ATLauncher |
 | `more-launchers.ts` | GDLauncher, XMCL, FTB App, Technic, HMCL, BetaCraft, TLauncher, TL Legacy, MojoLauncher |
 | `clients.ts` | Lunar, Feather, LabyMod, Badlion |
+| `discover.ts`, `guess.ts` | alle anderen: durchsucht den PC und erkennt Instanzen und ihre Version am Inhalt |
+| `names.ts` | schönere Namen für bekannte Ordner, ohne Eintrag gilt der Ordnername |
 | `sources.ts` | wo gesucht wird und was in einem selbst gewählten Ordner steckt |
 
 - PojavLauncher, MojoLauncher und MCinaBox laufen nur auf Android. Ihren Ordner kopiert man auf den PC und wählt ihn aus.

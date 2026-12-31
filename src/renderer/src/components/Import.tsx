@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Check, FolderOpen, Import as ImportIcon } from 'lucide-react'
+import { Check, FolderOpen, Import as ImportIcon, LoaderCircle } from 'lucide-react'
 import { t } from '../../../shared/i18n.ts'
-import { LOADER_NAMES, type ImportCandidate } from '../../../shared/types.ts'
+import { LOADER_NAMES, type ImportCandidate, type Profile } from '../../../shared/types.ts'
 import { api, attempt, openDialog, selectProfile, useStore } from '../store.ts'
 import { ProgressCard } from './ProgressCard.tsx'
 import { Button, Empty, Modal } from './ui.tsx'
@@ -21,17 +21,30 @@ export function ImportList({ onDone }: { onDone?: () => void }) {
   const [versions, setVersions] = useState<Record<string, string>>({})
   const [takeOptions, setTakeOptions] = useState(false)
   const releases = useStore((s) => s.versions).filter((v) => v.type === 'release')
+  const [searching, setSearching] = useState(false)
   const [copying, setCopying] = useState(false)
 
+  const add = (more: ImportCandidate[]): void => setList((old) => [...(old ?? []), ...more.filter((m) => !old?.some((c) => c.id === m.id))])
+
   useEffect(() => {
-    void attempt(t('Suche nicht möglich'), async () => setList(await api.listImports())).then((ok) => { if (!ok) setList([]) })
+    let current = true
+    void (async () => {
+      await attempt(t('Suche nicht möglich'), async () => { const first = await api.listImports(); if (current) setList(first) })
+      if (!current) return
+      setList((old) => old ?? [])
+      setSearching(true)
+      // Bekannte Launcher stehen sofort da, der Rest des PCs kommt nach.
+      await attempt(t('Suche nicht möglich'), async () => { const more = await api.discoverImports(); if (current) add(more) })
+      if (current) setSearching(false)
+    })()
+    return () => { current = false }
   }, [])
 
   const open = list?.filter((c) => !c.imported) ?? []
   // Clients ohne eigene Instanzen zeigen alle auf denselben Ordner. Sie wählt man einzeln.
-  const sure = open.filter((c) => c.mcVersion)
+  const sure = open.filter((c) => c.mcVersion && !c.guessed)
   const all = sure.length > 0 && sure.every((c) => picked.has(c.id))
-  const versionOf = (c: ImportCandidate): string => c.mcVersion || versions[c.id] || (releases[0]?.id ?? '')
+  const versionOf = (c: ImportCandidate): string => versions[c.id] || c.mcVersion || (releases[0]?.id ?? '')
   const launchers = [...new Set(list?.map((c) => c.launcher))]
   const toggle = (id: string): void => setPicked((old) => {
     const next = new Set(old)
@@ -49,14 +62,15 @@ export function ImportList({ onDone }: { onDone?: () => void }) {
 
   const copy = async (): Promise<void> => {
     setCopying(true)
+    let done: Profile[] = []
     const ok = await attempt(t('Nicht übernommen'), async () => {
-      const [first] = await api.importProfiles(list!.filter((c) => picked.has(c.id)).map((c) => ({ id: c.id, mcVersion: versionOf(c) })), takeOptions)
-      if (first) await selectProfile(first.id)
+      done = await api.importProfiles(list!.filter((c) => picked.has(c.id)).map((c) => ({ id: c.id, mcVersion: versionOf(c) })), takeOptions)
+      if (done[0]) await selectProfile(done[0].id)
     })
     if (ok) {
       setPicked(new Set())
       onDone?.()
-      setList(await api.listImports().catch(() => list))
+      setList((old) => old!.map((c) => (done.some((p) => p.importedFrom === c.id) ? { ...c, imported: true } : c)))
     }
     setCopying(false)
   }
@@ -64,7 +78,7 @@ export function ImportList({ onDone }: { onDone?: () => void }) {
   return (
     <div className="space-y-4">
       <div className="overflow-hidden rounded-xl bg-black/25">
-        {!list ? <Empty>{t('Suche nach anderen Launchern …')}</Empty> : !list.length ? (
+        {!list || (searching && !list.length) ? <Empty>{t('Suche nach anderen Launchern …')}</Empty> : !list.length ? (
           <Empty>{t('Kein anderer Launcher gefunden. Wähle den Ordner selbst, wenn er woanders liegt.')}</Empty>
         ) : (
           <>
@@ -88,9 +102,9 @@ export function ImportList({ onDone }: { onDone?: () => void }) {
                             <span className="block truncate text-xs text-muted">{detail(c)}</span>
                           </span>
                         </label>
-                        {c.imported ? <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-ok"><Check size={14} /> {t('Schon übernommen')}</span> : !c.mcVersion && (
+                        {c.imported ? <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-ok"><Check size={14} /> {t('Schon übernommen')}</span> : (c.guessed || !c.mcVersion) && (
                           <select className="field h-9 w-32! shrink-0" aria-label={t('Minecraft-Version für {0}', c.name)} disabled={copying} value={versionOf(c)} onChange={(e) => setVersions((old) => ({ ...old, [c.id]: e.target.value }))}>
-                            {releases.map((v) => <option key={v.id}>{v.id}</option>)}
+                            {[...(c.mcVersion && !releases.some((v) => v.id === c.mcVersion) ? [c.mcVersion] : []), ...releases.map((v) => v.id)].map((v) => <option key={v}>{v}</option>)}
                           </select>
                         )}
                       </li>
@@ -102,6 +116,9 @@ export function ImportList({ onDone }: { onDone?: () => void }) {
           </>
         )}
       </div>
+      {searching && list && list.length > 0 && (
+        <p role="status" className="flex items-center gap-3.5 px-4 text-sm text-muted"><LoaderCircle size={16} className="shrink-0 animate-spin" /> {t('Der Rest des PCs wird noch durchsucht …')}</p>
+      )}
       {open.length > 0 && (
         <label className="flex cursor-pointer items-center gap-3.5 px-4 text-sm">
           <input type="checkbox" className="size-4 shrink-0 accent-accent" checked={takeOptions} disabled={copying} onChange={(e) => setTakeOptions(e.target.checked)} />

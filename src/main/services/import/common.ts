@@ -12,6 +12,8 @@ export interface Found {
   modsDir?: string
   /** Leer, wenn der andere Launcher sie nicht verrät. Dann fragt die Oberfläche. */
   mcVersion: string
+  /** Version oder Loader sind nur geschätzt. Die Oberfläche lässt sie ändern. */
+  guessed?: boolean
   loader: Loader
   loaderVersion: string | null
   ramMb: number | null

@@ -63,6 +63,8 @@ export interface ImportCandidate {
   name: string
   /** Leer, wenn sie unbekannt ist und gewählt werden muss */
   mcVersion: string
+  /** Nur geschätzt, sollte änderbar sein */
+  guessed: boolean
   loader: Loader
   mods: number
   worlds: number
@@ -305,6 +307,8 @@ export interface Api {
 
   /** Sucht Instanzen anderer Launcher auf diesem PC. */
   listImports(): Promise<ImportCandidate[]>
+  /** Durchsucht danach den ganzen PC nach Instanzen unbekannter Launcher. Dauert bis zu einer halben Minute. */
+  discoverImports(): Promise<ImportCandidate[]>
   /** Fragt nach einem Ordner und sucht darin. null = abgebrochen */
   pickImportFolder(): Promise<ImportCandidate[] | null>
   /** takeOptions: Tasten und Einstellungen der ersten gelten danach in allen Instanzen. */
@@ -399,7 +403,7 @@ export interface Api {
 export const API_METHODS = [
   'getSystemInfo', 'getSettings', 'updateSettings',
   'listProfiles', 'createProfile', 'updateProfile', 'setFavorite', 'deleteProfile', 'openProfileFolder', 'pickImage', 'pickFolder',
-  'listImports', 'pickImportFolder', 'importProfiles',
+  'listImports', 'discoverImports', 'pickImportFolder', 'importProfiles',
   'listNavira', 'installNavira', 'updateNavira',
   'listVersions', 'listLoaderVersions', 'installVersion',
   'launch', 'repair', 'cancelJob', 'stopGame', 'getGameStates',

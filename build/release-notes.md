@@ -1,4 +1,3 @@
-- Instanzen aus vielen weiteren Launchern und Clients übernehmen: GDLauncher, XMCL, FTB App, Technic, HMCL, BetaCraft, Lunar, Feather, LabyMod, Badlion, SKLauncher, TLauncher und TL Legacy. Von Android kopierte Ordner von PojavLauncher, MojoLauncher und MCinaBox gehen auch
-- Übernommene Instanzen stehen nach Launcher sortiert. Eigene Gruppen legst du beim Bearbeiten einer Instanz fest
-- Tasten und Einstellungen aus einer übernommenen Instanz lassen sich gleich in allen benutzen
-- Serverliste, Resource Packs und Shader sind auf Wunsch in allen Instanzen gleich. Abschalten geht unter Einstellungen
+- Der Import durchsucht jetzt den ganzen PC und findet Instanzen auch von Launchern und Clients, die er nicht kennt. Er erkennt sie an den Dateien von Minecraft
+- Ist eine Version nur geschätzt, lässt sie sich vor dem Übernehmen ändern
+- Behoben: Ein gelöschtes Resource Pack oder ein Shader konnte aus einer anderen Instanz zurückkommen

@@ -612,5 +612,7 @@ export const en: Record<string, string> = {
   'Version unbekannt': 'Unknown version',
   'Gewählter Ordner': 'Chosen folder',
   'Minecraft-Version für {0}': 'Minecraft version for {0}',
-  'Tasten und Einstellungen daraus in allen Instanzen benutzen': 'Use controls and settings from these in all instances'
+  'Tasten und Einstellungen daraus in allen Instanzen benutzen': 'Use controls and settings from these in all instances',
+  'Der Rest des PCs wird noch durchsucht …': 'Still searching the rest of your PC …',
+  'Suche nach Instanzen nach einem Teil der Ordner beendet, sie dauerte zu lange.': 'Stopped looking for instances after part of the folders because it took too long.'
 }

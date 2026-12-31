@@ -1,5 +1,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { copyFile, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
+import type { DatabaseSync } from 'node:sqlite'
 import type { Loader } from '../../../shared/types.ts'
 
 /** Instanz eines anderen Launchers. Gelesen wird nur, dort ändert sich nichts. */
@@ -10,6 +13,8 @@ export interface Found {
   dir: string
   /** Ordner mit den Mods, wenn er nicht „mods“ im Spielordner ist */
   modsDir?: string
+  /** Genau diese Mods, wenn im Ordner auch welche liegen, die nur im anderen Launcher laufen */
+  modFiles?: string[]
   /** Leer, wenn der andere Launcher sie nicht verrät. Dann fragt die Oberfläche. */
   mcVersion: string
   /** Version oder Loader sind nur geschätzt. Die Oberfläche lässt sie ändern. */
@@ -51,6 +56,28 @@ export const subfolders = (dir: string): string[] => {
     return readdirSync(dir).map((name) => join(dir, name)).filter(isDir)
   } catch {
     return []
+  }
+}
+
+export interface Database {
+  has(table: string): boolean
+  rows(sql: string, ...args: string[]): Json[]
+}
+
+/** Liest eine SQLite-Datenbank. Geöffnet wird eine Kopie, denn der andere Launcher kann gerade laufen. */
+export async function readDatabase<T>(file: string, read: (db: Database) => T): Promise<T | null> {
+  const sqlite = process.getBuiltinModule('node:sqlite')
+  if (!existsSync(file) || !sqlite) return null
+  const temp = await mkdtemp(join(tmpdir(), 'navira-import-'))
+  let db: DatabaseSync | undefined
+  try {
+    for (const end of ['', '-wal']) if (existsSync(file + end)) await copyFile(file + end, join(temp, basename(file) + end))
+    db = new sqlite.DatabaseSync(join(temp, basename(file)))
+    const rows = (sql: string, ...args: string[]): Json[] => db!.prepare(sql).all(...args) as Json[]
+    return read({ rows, has: (table) => rows("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", table).length > 0 })
+  } finally {
+    db?.close()
+    await rm(temp, { recursive: true, force: true })
   }
 }
 

@@ -114,6 +114,40 @@ test('GDLauncher, XMCL, FTB, Technic, BetaCraft, HMCL, TLauncher, SKLauncher', a
   assert.equal(list.find((f) => f.name === 'GD neu')!.dir, join(elsewhere, 'instances', 'A', 'instance'))
 })
 
+test('NoRisk Client: eigene Profile, geteilte Ordner, ohne die Mods von NoRisk selbst', async () => {
+  const home = temp()
+  const app = join(home, 'Roaming')
+  const profiles = 'Roaming/norisk/NoRiskClientV3/data/profiles'
+  put(home, {
+    [`${profiles}/noriskclient/new/options.txt`]: 'fov:0.5', [`${profiles}/noriskclient/new/saves/w/level.dat`]: '',
+    [`${profiles}/noriskclient/new/mods/nrc-1.21.4-fabric-ab12/sodium.jar`]: '', [`${profiles}/noriskclient/new/mods/nrc-1.21.4-fabric-ab12/norisk-core.jar`]: '',
+    [`${profiles}/noriskclient/new/mods/nrc-1.21.11-fabric/norisk-core.jar`]: '',
+    [`${profiles}/Allein/options.txt`]: '', [`${profiles}/Allein/mods/eigene.jar`]: '', [`${profiles}/Allein/custom_mods/alt.jar`]: '',
+    [`${profiles}/groups/pvp/options.txt`]: ''
+  })
+  await modrinthDb(join(app, 'norisk', 'NoRiskClientV3', 'meta', 'app.db'), `
+    CREATE TABLE profiles (id TEXT, name TEXT, path TEXT, game_version TEXT, loader TEXT, loader_version TEXT, last_played INTEGER, group_name TEXT, use_shared_minecraft_folder INTEGER, playtime_seconds INTEGER, settings TEXT);
+    CREATE TABLE profile_mods (profile_id TEXT, file_name TEXT, file_name_override TEXT);
+    INSERT INTO profiles VALUES ('ab000000-0000-0000-0000-000000000012', 'Mein NRC', 'x', '1.21.4', 'fabric', '0.16.9', 1766000000, 'NRC', 1, 60, '{"memory":{"min":1024,"max":5000}}'),
+      ('cc000000-0000-0000-0000-0000000000dd', 'Allein', 'Allein', '1.20.1', 'forge', '47.2.0', NULL, 'modpacks', 1, 0, '{}'), ('ee000000-0000-0000-0000-0000000000ff', 'PvP', 'y', '1.8.9', 'vanilla', NULL, NULL, 'PvP', 1, 0, '{}');
+    INSERT INTO profile_mods VALUES ('ab000000-0000-0000-0000-000000000012', 'sodium.jar', NULL);`)
+  const list = await findAll(null, { platform: 'win32', home, appData: app, localData: join(home, 'Local') })
+  assert.deepEqual(list.map((f) => [f.launcher, f.name, f.mcVersion, f.loader, f.modFiles!.map((m) => m.split(/[\\/]/).at(-1)).join()].join(' | ')).sort(), [
+    'NoRisk Client | Allein | 1.20.1 | forge | eigene.jar,alt.jar', 'NoRisk Client | Mein NRC | 1.21.4 | fabric | sodium.jar',
+    'NoRisk Client | NoRisk 1.21.11 | 1.21.11 | fabric | ', 'NoRisk Client | PvP | 1.8.9 | vanilla | '
+  ])
+  const nrc = list.find((f) => f.name === 'Mein NRC')!
+  assert.deepEqual([nrc.ramMb, nrc.playTimeSec], [5000, 60])
+  const to = join(temp(), 'neu')
+  await copyGameDir(nrc.dir, to, nrc.loader, new AbortController().signal, () => {}, nrc)
+  assert.deepEqual([readdirSync(to).sort(), readdirSync(join(to, 'mods'))], [['mods', 'options.txt', 'saves'], ['sodium.jar']])
+
+  // Bis 2025 standen die Profile in einer JSON-Datei.
+  const old = temp()
+  put(old, { 'launcher_config.json': { custom_game_directory: join(old, 'spiele') }, 'spiele/profiles/a/options.txt': '', 'data/profiles.json': [{ id: 'x', name: 'Alt', path: 'a', game_version: '1.21.1', loader: 'fabric', loader_version: null, mods: [] }] })
+  assert.deepEqual((await inspect(old, null)).map((f) => [f.launcher, f.name, f.mcVersion]), [['NoRisk Client', 'Alt', '1.21.1']])
+})
+
 test('Lunar, Feather, LabyMod und Badlion', async () => {
   const home = temp()
   const app = join(home, 'Roaming')
@@ -132,7 +166,7 @@ test('Lunar, Feather, LabyMod und Badlion', async () => {
   // Die Mods kommen aus dem Ordner des Clients, nicht aus dem von Minecraft.
   const feather = list.find((f) => f.launcher === 'Feather Client')!
   const to = join(temp(), 'neu')
-  await copyGameDir(feather.dir, to, feather.loader, new AbortController().signal, () => {}, feather.modsDir)
+  await copyGameDir(feather.dir, to, feather.loader, new AbortController().signal, () => {}, feather)
   assert.deepEqual([readdirSync(join(to, 'mods')), readdirSync(to).sort()], [['zoom.jar'], ['mods', 'options.txt', 'saves']])
 })
 

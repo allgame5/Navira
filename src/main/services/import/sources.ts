@@ -4,6 +4,7 @@ import { basename, dirname, join } from 'node:path'
 import { lunar, lunarRoot, sharedClients } from './clients.ts'
 import { found, isDir, isGameDir, subfolders, type Found } from './common.ts'
 import { guess } from './guess.ts'
+import { norisk } from './norisk.ts'
 import { atlauncher, curseforge, modrinth, official, prism, prismRoot } from './launchers.ts'
 import {
   betacraftRoot, everyVersion, ftb, ftbRoot, gdlauncher, gdlauncherOld, gdlauncherRoot, hmclRoot, isHmclHome, isolated, mojo, technic, technicRoot, tlauncherRoot, xmcl, xmclRoot
@@ -33,7 +34,7 @@ export async function inspect(dir: string, latest: string | null): Promise<Found
   const inner = join(dir, '.minecraft')
   const android = /pojav/i.test(dir) ? 'PojavLauncher' : /mcinabox/i.test(dir) ? 'MCinaBox' : undefined
   for (const search of [
-    () => modrinth(dir), () => (isPrism ? prismRoot(dir, 'Prism Launcher') : []), () => gdlauncherRoot(dir), () => xmclRoot(dir), () => ftbRoot(dir), () => technicRoot(dir),
+    () => norisk(dir), () => modrinth(dir), () => (isPrism ? prismRoot(dir, 'Prism Launcher') : []), () => gdlauncherRoot(dir), () => xmclRoot(dir), () => ftbRoot(dir), () => technicRoot(dir),
     () => betacraftRoot(dir), () => lunarRoot(dir), () => (isHmclHome(dir) ? hmclRoot(join(dir, '.hmcl'), dir) : []),
     () => [...official(dir, latest, android), ...isolated(dir, android)], () => [...official(inner, latest, android), ...isolated(inner, android)],
     () => ['.', 'instances', 'Instances', join('minecraft', 'Instances'), 'profiles', 'modpacks'].map((p) => subfolders(join(dir, p)).flatMap((d) => knownInstance(d) ?? [])).find((l) => l.length) ?? [],
@@ -69,6 +70,7 @@ export async function findAll(latest: string | null, places = defaultPlaces(), w
   const sklauncher = isDir(join(minecraft, 'sklauncher'))
 
   const searches: (() => Found[] | Promise<Found[]>)[] = [
+    ...[join(appData, 'norisk', 'NoRiskClientV3'), join(appData, 'noriskclientv3'), join(appData, 'gg.norisk.NoRiskClientV3')].map((d) => () => norisk(d)),
     ...[join(appData, 'PrismLauncher'), flatpak('org.prismlauncher.PrismLauncher', 'data', 'PrismLauncher')].map((d) => () => prismRoot(d, 'Prism Launcher')),
     ...[join(appData, 'PolyMC'), flatpak('org.polymc.PolyMC', 'data', 'PolyMC')].map((d) => () => prismRoot(d, 'PolyMC')),
     ...[join(appData, 'multimc'), ...portable('MultiMC')].map((d) => () => prismRoot(d, 'MultiMC')),
@@ -106,7 +108,7 @@ export async function findAll(latest: string | null, places = defaultPlaces(), w
 export function unique(list: Found[]): Found[] {
   const seen = new Set<string>()
   return list.filter((f) => {
-    const keys = [`${f.dir}|${f.modsDir ?? ''}|${f.mcVersion || f.launcher}|${f.loader}${f.dir.endsWith('minecraft') ? `|${f.name}` : ''}`.toLowerCase()]
+    const keys = [`${f.dir}|${f.modsDir ?? ''}|${f.mcVersion || f.launcher}|${f.loader}${f.dir.endsWith('minecraft') || f.modFiles ? `|${f.name}` : ''}`.toLowerCase()]
     if (keys.some((k) => seen.has(k))) return false
     keys.forEach((k) => seen.add(k))
     return true

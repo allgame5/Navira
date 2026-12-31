@@ -39,7 +39,7 @@ async function describe(list: Found[]): Promise<ImportCandidate[]> {
     candidates.set(id, f)
     return {
       id, launcher: f.launcher, name: f.name, mcVersion: f.mcVersion, guessed: !!f.guessed, loader: f.loader, lastPlayed: f.lastPlayed, imported: taken.has(id),
-      mods: f.loader === 'vanilla' ? 0 : await count(f.modsDir ?? join(f.dir, 'mods'), (n) => /\.jar(\.disabled)?$/i.test(n)),
+      mods: f.loader === 'vanilla' ? 0 : f.modFiles ? f.modFiles.length : await count(f.modsDir ?? join(f.dir, 'mods'), (n) => /\.jar(\.disabled)?$/i.test(n)),
       worlds: await count(join(f.dir, 'saves'), (n) => !n.startsWith('.'))
     }
   }))
@@ -99,7 +99,7 @@ async function importOne(id: string, f: Found, favorite: boolean, index: number,
   }, { id: randomUUID(), favorite, importedFrom: id, lastPlayed: f.lastPlayed, playTimeSec: Math.round(f.playTimeSec) })
   const dir = join(paths.instances, profile.id)
   try {
-    await copyGameDir(f.dir, dir, f.loader, signal, report, f.modsDir)
+    await copyGameDir(f.dir, dir, f.loader, signal, report, f)
     return addProfile(profile)
   } catch (e) {
     // Der Ordner gehört nur dieser halben Kopie.

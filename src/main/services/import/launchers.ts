@@ -1,9 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { copyFile, mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 import type { Loader } from '../../../shared/types.ts'
-import { cleanArgs, found, installedVersion, isDir, loaderOf, parseVersionId, readIni, readJson, subfolders, time, type Found, type Json } from './common.ts'
+import { cleanArgs, found, installedVersion, isDir, loaderOf, parseVersionId, readDatabase, readIni, readJson, subfolders, time, type Found, type Json } from './common.ts'
 
 // ---------------------------------------------------------------- Prism, PolyMC und MultiMC
 
@@ -68,39 +66,24 @@ export function atlauncher(dir: string): Found | null {
 
 // ---------------------------------------------------------------- Modrinth App
 
-/** Die App speichert ihre Instanzen in einer SQLite-Datenbank. Gelesen wird eine Kopie, denn die App kann gerade offen sein. */
-export async function modrinth(root: string): Promise<Found[]> {
-  const db = join(root, 'app.db')
-  const sqlite = process.getBuiltinModule('node:sqlite')
-  if (!existsSync(db) || !sqlite) return []
-  const temp = await mkdtemp(join(tmpdir(), 'navira-import-'))
+export const modrinth = async (root: string): Promise<Found[]> => await readDatabase(join(root, 'app.db'), (db) => {
+  // Seit Ende 2026 stehen Version und Loader in einer eigenen Tabelle.
+  const sql = db.has('instances')
+    ? `SELECT i.path, i.name, s.game_version AS mc, s.loader, s.loader_version AS version, i.last_played AS last, i.submitted_time_played + i.recent_time_played AS played
+       FROM instances i JOIN instance_content_sets s ON s.id = i.applied_content_set_id`
+    : db.has('profiles') ? `SELECT path, name, game_version AS mc, mod_loader AS loader, mod_loader_version AS version, last_played AS last, submitted_time_played + recent_time_played AS played FROM profiles` : ''
+  if (!sql) return []
+  let home = root
   try {
-    for (const end of ['', '-wal']) if (existsSync(db + end)) await copyFile(db + end, join(temp, `app.db${end}`))
-    const data = new sqlite.DatabaseSync(join(temp, 'app.db'))
-    try {
-      const has = (table: string): boolean => !!data.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)
-      // Seit Ende 2026 stehen Version und Loader in einer eigenen Tabelle.
-      const sql = has('instances')
-        ? `SELECT i.path, i.name, s.game_version AS mc, s.loader, s.loader_version AS version, i.last_played AS last, i.submitted_time_played + i.recent_time_played AS played
-           FROM instances i JOIN instance_content_sets s ON s.id = i.applied_content_set_id`
-        : `SELECT path, name, game_version AS mc, mod_loader AS loader, mod_loader_version AS version, last_played AS last, submitted_time_played + recent_time_played AS played FROM profiles`
-      let home = root
-      try {
-        home = String((data.prepare('SELECT custom_dir FROM settings').get() as Json | undefined)?.custom_dir || root)
-      } catch { /* ältere Versionen kennen keinen eigenen Ordner */ }
-      return (data.prepare(sql).all() as Json[]).flatMap((r) => {
-        const dir = join(home, 'profiles', r.path)
-        if (!isDir(dir)) return []
-        const loader = loaderOf(String(r.loader))
-        return found('Modrinth App', { name: r.name, dir, mcVersion: r.mc, loader, loaderVersion: loader === 'vanilla' ? null : r.version }, { lastPlayed: time(r.last), playTimeSec: Number(r.played) || 0 })
-      })
-    } finally {
-      data.close()
-    }
-  } finally {
-    await rm(temp, { recursive: true, force: true })
-  }
-}
+    home = String(db.rows('SELECT custom_dir FROM settings')[0]?.custom_dir || root)
+  } catch { /* ältere Versionen kennen keinen eigenen Ordner */ }
+  return db.rows(sql).flatMap((r) => {
+    const dir = join(home, 'profiles', r.path)
+    if (!isDir(dir)) return []
+    const loader = loaderOf(String(r.loader))
+    return found('Modrinth App', { name: r.name, dir, mcVersion: r.mc, loader, loaderVersion: loader === 'vanilla' ? null : r.version }, { lastPlayed: time(r.last), playTimeSec: Number(r.played) || 0 })
+  })
+}) ?? []
 
 // ---------------------------------------------------------------- Minecraft Launcher von Mojang
 

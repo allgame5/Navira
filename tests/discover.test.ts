@@ -7,7 +7,7 @@ import { gzipSync, strToU8, zipSync } from 'fflate'
 import { string, writeNbt } from '../src/main/core/nbt.ts'
 import { discover } from '../src/main/services/import/discover.ts'
 import { fromMetadata } from '../src/main/services/import/guess.ts'
-import { knownName, prettyName } from '../src/main/services/import/names.ts'
+import { knownName, NAMES, prettyName } from '../src/main/services/import/names.ts'
 import type { Places } from '../src/main/services/import/sources.ts'
 
 type Files = Record<string, string | object | Uint8Array>
@@ -47,6 +47,15 @@ test('findet 150 Launcher, die niemand kennt, in jeder üblichen Anordnung', asy
   assert.equal(list.length, names.length)
   assert.deepEqual(new Set(list.map((f) => f.launcher)), new Set(names))
   assert.deepEqual([...new Set(list.map((f) => `${f.mcVersion} ${f.loader}`))], ['1.21.4 fabric'])
+})
+
+test('jeder bekannte Launcher und Client bekommt seinen richtigen Namen', async () => {
+  assert.ok(NAMES.length > 130)
+  const { root, places } = setup()
+  // Einmal wie geschrieben, einmal klein und ohne Leerzeichen, wie Ordner meistens heißen
+  NAMES.forEach((n, i) => put(root, LAYOUTS[i % LAYOUTS.length]!(i % 2 ? n : n.toLowerCase().replaceAll(' ', ''))))
+  const { list } = await search(places)
+  assert.deepEqual(list.map((f) => f.launcher).sort(), [...NAMES].sort())
 })
 
 test('Ableger von Prism, eigene Namen und Loader', async () => {

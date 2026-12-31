@@ -81,6 +81,7 @@ Das Original bleibt unverändert, übernommene Instanzen landen in einer Gruppe 
 
 | Datei | Launcher |
 | --- | --- |
+| `norisk.ts` | NoRisk Client, ohne die Mods, die nur im NoRisk Launcher laufen |
 | `launchers.ts` | Minecraft Launcher, SKLauncher, Prism, PolyMC, MultiMC, CurseForge, Modrinth App, ATLauncher |
 | `more-launchers.ts` | GDLauncher, XMCL, FTB App, Technic, HMCL, BetaCraft, TLauncher, TL Legacy, MojoLauncher |
 | `clients.ts` | Lunar, Feather, LabyMod, Badlion |

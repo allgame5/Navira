@@ -11,13 +11,14 @@ import { usePageWheel } from '../wheel.ts'
 
 const PREVIEW = 4
 
-type Group = 'navira' | 'own' | 'pack'
-const groupOf = (p: Profile): Group => (p.navira ? 'navira' : p.pack ? 'pack' : 'own')
-const GROUPS: { id: Group; label: string; hint: string }[] = [
+/** Feste Gruppen, dazu kommen die eigenen des Nutzers mit ihrem Namen */
+const GROUPS = [
   { id: 'navira', label: 'Navira', hint: 'Von Navira veröffentlicht' },
   { id: 'own', label: 'Eigene', hint: 'Selbst angelegt' },
   { id: 'pack', label: 'Modpacks', hint: 'Von Modrinth geladen' }
 ]
+const NAMED = 'group:'
+const groupOf = (p: Profile): string => (p.group ? NAMED + p.group : p.navira ? 'navira' : p.pack ? 'pack' : 'own')
 
 function FavoriteButton({ profile: p, pinned, className = '' }: { profile: Profile; pinned: boolean; className?: string }) {
   const starred = pinned || p.favorite
@@ -153,7 +154,7 @@ export function Instances() {
   const progress = useStore((s) => s.progress)
   const active = useActiveProfile()
   const [query, setQuery] = useState('')
-  const [tab, setTab] = useState<Group | 'all'>('all')
+  const [chosen, setTab] = useState('all')
   const [list, setList] = useState(false)
   const wheel = usePageWheel('up', () => setView('home'))
   const offers = useStore((s) => s.offers)
@@ -162,7 +163,11 @@ export function Instances() {
   const found = profiles
     .filter((p) => `${p.name} ${p.mcVersion} ${LOADER_NAMES[p.loader]}`.toLowerCase().includes(needle))
     .sort((a, b) => Number(b.favorite) - Number(a.favorite) || (b.lastPlayed ?? b.createdAt) - (a.lastPlayed ?? a.createdAt))
-  const groups = GROUPS.filter((g) => tab === 'all' || tab === g.id)
+  const named = [...new Set(profiles.flatMap((p) => p.group ?? []))].sort((a, b) => a.localeCompare(b)).map((name) => ({ id: NAMED + name, label: name, hint: '' }))
+  const kinds = [...GROUPS, ...named]
+  // Die letzte Instanz einer Gruppe kann inzwischen woanders stehen.
+  const tab = chosen === 'all' || kinds.some((g) => g.id === chosen) ? chosen : 'all'
+  const groups = kinds.filter((g) => tab === 'all' || tab === g.id)
     .map((g) => ({ ...g, items: found.filter((p) => groupOf(p) === g.id) }))
     .filter((g) => g.items.length)
   const available = tab === 'all' || tab === 'navira'
@@ -174,28 +179,28 @@ export function Instances() {
   return (
     <div className="flex h-full flex-col px-9 pt-1 pb-6" onWheel={wheel}>
       {active && <Details profile={active} pinned={active.id === latest} />}
-      <header className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
+      <header className="mt-5 flex items-center gap-4">
         <h1 className="text-xl font-bold tracking-[-0.01em]">{t('Instanzen')}</h1>
-        <div role="group" aria-label={t('Instanzen')} className="flex gap-1">
-          {[{ id: 'all' as const, label: 'Alle' }, ...GROUPS].map((g) => (
+        <div role="group" aria-label={t('Instanzen')} className="-m-1 flex min-w-0 flex-1 gap-1 overflow-x-auto p-1 [scrollbar-width:none]" onWheel={(e) => { if (e.currentTarget.scrollWidth > e.currentTarget.clientWidth) { e.stopPropagation(); e.currentTarget.scrollLeft += e.deltaY } }}>
+          {[{ id: 'all', label: 'Alle' }, ...kinds].map((g) => (
             <button
               key={g.id}
               type="button"
               aria-pressed={tab === g.id}
               onClick={() => setTab(g.id)}
-              className={`rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${tab === g.id ? 'bg-ink text-[#0b0e14]' : 'text-muted hover:bg-white/10 hover:text-ink'}`}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${tab === g.id ? 'bg-ink text-[#0b0e14]' : 'text-muted hover:bg-white/10 hover:text-ink'}`}
             >
-              {t(g.label)}
+              {g.id.startsWith(NAMED) ? g.label : t(g.label)}
             </button>
           ))}
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <div className="relative w-[clamp(7rem,13vw,14rem)]">
             <Search size={15} className="absolute top-3 left-3 text-muted" />
             <input className="field pl-9!" aria-label={t('Instanzen durchsuchen')} placeholder={t('Suchen')} value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
           <IconButton label={list ? t('Kacheln') : t('Liste')} className="rim size-10! bg-white/8" onClick={() => setList(!list)}>{list ? <LayoutGrid size={17} /> : <List size={17} />}</IconButton>
-          <Button title={t('Aus anderen Launchern übernehmen')} onClick={() => openDialog({ type: 'import' })}><Import size={16} /> {t('Importieren')}</Button>
+          <IconButton label={t('Aus anderen Launchern übernehmen')} className="rim size-10! bg-white/8" onClick={() => openDialog({ type: 'import' })}><Import size={17} /></IconButton>
           <Button variant="primary" onClick={() => openDialog({ type: 'profile', profile: null })}><Plus size={16} /> {t('Neue Instanz')}</Button>
         </div>
       </header>
@@ -204,7 +209,7 @@ export function Instances() {
       <div data-scroll className="scroll-page -ml-1 pl-1">
         {groups.map((g) => (
           <section key={g.id} className="pt-4">
-            <h2 className="mb-2.5 text-sm font-semibold">{t(g.label)} <span className="ml-1.5 text-xs font-normal text-muted">{t(g.hint)}</span></h2>
+            <h2 className="mb-2.5 text-sm font-semibold">{g.id.startsWith(NAMED) ? g.label : t(g.label)} <span className="ml-1.5 text-xs font-normal text-muted">{g.hint ? t(g.hint) : g.items.length}</span></h2>
             <ul className={list ? 'flex flex-col gap-2' : 'grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3'}>
               {g.items.map((p) => <Card key={p.id} profile={p} selected={p.id === active?.id} pinned={p.id === latest} list={list} />)}
             </ul>

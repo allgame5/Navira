@@ -2,12 +2,12 @@ import { createHash, randomUUID } from 'node:crypto'
 import { readdir, rm } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import { t } from '../../../shared/i18n.ts'
-import type { ImportCandidate, Profile } from '../../../shared/types.ts'
+import type { ImportCandidate, ImportPick, Profile } from '../../../shared/types.ts'
 import { delay, type DownloadProgress } from '../../core/http.ts'
 import { launcherLog } from '../../core/log.ts'
 import { paths } from '../../core/paths.ts'
 import { listLoaderVersions, pickLoaderVersion } from '../loaders.ts'
-import { latestRelease } from '../manifest.ts'
+import { latestRelease, listVersions } from '../manifest.ts'
 import { addProfile, listProfiles, newProfile } from '../profiles.ts'
 import { totalRamMb } from '../settings.ts'
 import { copyGameDir } from './copy.ts'
@@ -29,20 +29,23 @@ const count = async (dir: string, fits: (name: string) => boolean): Promise<numb
 
 async function describe(list: Found[]): Promise<ImportCandidate[]> {
   const taken = new Set(listProfiles().map((p) => p.importedFrom))
-  const own = list.filter((f) => !(f.dir + sep).startsWith(paths.root + sep))
+  const own = list.filter((f) => !(f.dir + sep).startsWith(paths.root + sep)).map((f) => ({ ...f, id: idOf(f) }))
+  const versions = new Set((await soon(listVersions(), [])).map((v) => v.id))
+  // Manche alten Launcher kennen Versionen, die es bei Mojang nicht gibt. Dann wählt der Nutzer eine.
+  for (const f of own) if (versions.size && !versions.has(f.mcVersion)) f.mcVersion = ''
   own.sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0) || a.name.localeCompare(b.name))
-  return Promise.all(own.map(async (f): Promise<ImportCandidate> => {
-    const id = idOf(f)
+  return Promise.all(own.map(async ({ id, ...f }): Promise<ImportCandidate> => {
     known.set(id, f)
     return {
       id, launcher: f.launcher, name: f.name, mcVersion: f.mcVersion, loader: f.loader, lastPlayed: f.lastPlayed, imported: taken.has(id),
-      mods: f.loader === 'vanilla' ? 0 : await count(join(f.dir, 'mods'), (n) => /\.jar(\.disabled)?$/i.test(n)),
+      mods: f.loader === 'vanilla' ? 0 : await count(f.modsDir ?? join(f.dir, 'mods'), (n) => /\.jar(\.disabled)?$/i.test(n)),
       worlds: await count(join(f.dir, 'saves'), (n) => !n.startsWith('.'))
     }
   }))
 }
 
-const latest = (): Promise<string | null> => Promise.race([latestRelease().catch(() => null), delay(LATEST_WAIT_MS).then(() => null)])
+const soon = <T>(work: Promise<T>, otherwise: T): Promise<T> => Promise.race([work.catch(() => otherwise), delay(LATEST_WAIT_MS).then(() => otherwise)])
+const latest = (): Promise<string | null> => soon(latestRelease(), null)
 
 /** Instanzen anderer Launcher auf diesem PC, zuletzt gespielte zuerst */
 export const listImports = async (): Promise<ImportCandidate[]> => describe(await findAll(await latest(), undefined, (text) => launcherLog('WARN', text)))
@@ -75,11 +78,13 @@ async function importOne(id: string, f: Found, favorite: boolean, index: number,
     ramMb: f.ramMb && Math.min(f.ramMb, Math.floor(totalRamMb() * 0.75)),
     image: `preset:${IMAGES[index % IMAGES.length]}`,
     gameDir: null,
-    jvmArgs: f.jvmArgs
+    jvmArgs: f.jvmArgs,
+    group: f.launcher || null,
+    shared: null
   }, { id: randomUUID(), favorite, importedFrom: id, lastPlayed: f.lastPlayed, playTimeSec: Math.round(f.playTimeSec) })
   const dir = join(paths.instances, profile.id)
   try {
-    await copyGameDir(f.dir, dir, f.loader, signal, report)
+    await copyGameDir(f.dir, dir, f.loader, signal, report, f.modsDir)
     return addProfile(profile)
   } catch (e) {
     // Der Ordner gehört nur dieser halben Kopie.
@@ -90,9 +95,12 @@ async function importOne(id: string, f: Found, favorite: boolean, index: number,
 
 /** Kopiert Instanzen nacheinander herüber. Klappt eine nicht, geht es mit den übrigen weiter. */
 export async function importProfiles(
-  ids: string[], report: (stage: string, p?: DownloadProgress) => void, signal: AbortSignal
+  picks: ImportPick[], report: (stage: string, p?: DownloadProgress) => void, signal: AbortSignal
 ): Promise<{ done: Profile[]; failed: string[] }> {
-  const picked = [...new Set(ids)].flatMap((id) => { const f = known.get(id); return f ? [[id, f] as const] : [] })
+  const picked = picks.flatMap(({ id, mcVersion }) => {
+    const f = known.get(id)
+    return f ? [[id, { ...f, mcVersion: f.mcVersion || String(mcVersion ?? '') }] as const] : []
+  })
   if (!picked.length) throw new Error(t('Wähle zuerst mindestens eine Instanz aus.'))
   const done: Profile[] = []
   const failed: string[] = []

@@ -102,7 +102,9 @@ export async function installModpack(
       ramMb: null,
       image: image ?? 'preset:camp',
       gameDir: null,
-      jvmArgs: ''
+      jvmArgs: '',
+      group: null,
+      shared: null
     }, { id: profileId, pack: { projectId: project.id, title: project.title, version: version.version_number } })
     await mkdir(gameDir, { recursive: true })
     const titles = await projectTitles([...new Set(Object.values(pack.content))]).catch(() => new Map<string, string>())

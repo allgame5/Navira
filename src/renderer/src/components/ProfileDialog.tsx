@@ -32,9 +32,12 @@ export function ProfileDialog({ profile, mcVersion }: { profile: Profile | null;
         ramMb: null,
         image: randomPreset(),
         gameDir: null,
-        jvmArgs: ''
+        jvmArgs: '',
+        group: null,
+        shared: null
       }
   )
+  const groups = [...new Set(useStore((s) => s.profiles).flatMap((p) => p.group ?? []))].sort()
   const change = (patch: Partial<ProfileInput>): void => setForm((f) => ({ ...f, ...patch }))
   const close = (): void => openDialog(null)
 
@@ -161,6 +164,17 @@ export function ProfileDialog({ profile, mcVersion }: { profile: Profile | null;
               </button>
             )}
           </div>
+        </div>
+
+        <Field label={t('Gruppe')} hint={t('Instanzen einer Gruppe stehen zusammen. Leer lassen für keine.')}>
+          <input className="field" list="profile-groups" value={form.group ?? ''} maxLength={30} placeholder={t('Zum Beispiel PvP')} onChange={(e) => change({ group: e.target.value || null })} />
+          <datalist id="profile-groups">{groups.map((g) => <option key={g} value={g} />)}</datalist>
+        </Field>
+        <div className="pt-7">
+          <Toggle
+            label={t('Gemeinsame Einstellungen')} hint={form.gameDir ? t('Geht nur ohne eigenen Spielordner.') : t('Tasten, Grafik und Serverliste wie in den anderen Instanzen.')}
+            disabled={!!form.gameDir} checked={!form.gameDir && (form.shared ?? !profile?.pack)} onChange={(shared) => change({ shared })}
+          />
         </div>
 
         <div className="col-span-2 space-y-3">

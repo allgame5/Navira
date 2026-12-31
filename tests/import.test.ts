@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { copyGameDir } from '../src/main/services/import/copy.ts'
-import { findAll, inspect, parseLog, parseVersionId, readIni, type Places } from '../src/main/services/import/sources.ts'
+import { findAll, inspect, type Places } from '../src/main/services/import/sources.ts'
+import { describeVersion, parseLog, parseVersionId, readIni } from '../src/main/services/import/common.ts'
 
 const temp = (): string => mkdtempSync(join(tmpdir(), 'navira-import-test-'))
 const put = (root: string, files: Record<string, string | object>): void => {
@@ -66,6 +67,89 @@ test('findet Instanzen aller Launcher an den üblichen Orten', async () => {
   assert.deepEqual([list.find((f) => f.name === 'Cobblemon')!.playTimeSec, list.find((f) => f.name === 'Cobblemon')!.lastPlayed], [60, 1766000000000])
 })
 
+test('GDLauncher, XMCL, FTB, Technic, BetaCraft, HMCL, TLauncher, SKLauncher', async () => {
+  const home = temp()
+  const app = join(home, 'Roaming')
+  const local = join(home, 'Local')
+  const elsewhere = join(home, 'verschoben')
+  const game = (dir: string): Record<string, string> => ({ [`${dir}/options.txt`]: '' })
+  put(home, {
+    'Roaming/gdlauncher_carbon/runtime_path_override': elsewhere,
+    'verschoben/instances/A/instance.json': { name: 'GD neu', seconds_played: 60, last_played: '2026-12-01T10:00:00Z', game_configuration: { version: { release: '1.21.1', modloaders: [{ type: 'Neoforge', version: '21.1.95' }] }, memory: { min_mb: 1, max_mb: 5000 } } },
+    ...game('verschoben/instances/A/instance'),
+    'Roaming/gdlauncher_next/instances/GD alt/config.json': { loader: { loaderType: 'forge', mcVersion: '1.16.5', loaderVersion: '1.16.5-36.2.0' }, timePlayed: 2 },
+    'Roaming/xmcl/root': join(home, 'xm'), 'Roaming/xmcl/instances.json': { instances: [join(home, 'extern'), 'intern'] },
+    'xm/instances/X/instance.json': { name: 'XM', runtime: { minecraft: '1.20.1', forge: '', neoForged: '', fabricLoader: '0.16.9', quiltLoader: '' }, playtime: 60000 },
+    'extern/instance.json': { name: 'XM extern', runtime: { minecraft: '1.20.1', forge: '47.2.0' } },
+    'Local/.ftba/instances/u-u-i-d/instance.json': { name: 'FTB', mcVersion: '1.21.1', modLoader: 'neoforge-21.1.95', memory: 6000 },
+    'Local/.ftba/storage/settings.json': { instanceLocation: join(home, 'ftb2') },
+    'ftb2/v/instance.json': { name: 'FTB vanilla', mcVersion: '1.21.1', modLoader: '' },
+    'Roaming/.technic/modpacks/tekkit/bin/version.json': { id: '1.12.2-Forge14.23.5.2860', libraries: [{ name: 'net.minecraftforge:forge:1.12.2-14.23.5.2860' }], inheritsFrom: '1.12.2' },
+    'Roaming/.technic/installedPacks': { installedPacks: { x: { directory: '%MODPACKS%\\tekkit' } } },
+    'Roaming/.betacraft/launcher/instances/Alt.txt': 'name:Alt\nversion:b1.7.3\ngameDir:' + join(home, 'beta') + '\n', 'beta/saves/w/level.dat': '',
+    'Roaming/.hmcl/config/user-game-directories.json': { directories: [{ id: 'a', path: join(home, 'hm') }] },
+    'hm/versions/Pack/Pack.json': { id: 'Pack', patches: [{ id: 'game', version: '1.20.1' }, { id: 'fabric', version: '0.16.9' }] }, ...game('hm/versions/Pack'),
+    '.tlauncher/tlauncher-2.0.properties': `minecraft.gamedir=${join(home, 'tl').replaceAll('\\', '\\\\')}\nlogin.version.game=Fabric 1.20.1\n`,
+    'tl/options.txt': '', 'tl/versions/Fabric 1.20.1/Fabric 1.20.1.json': { libraries: [{ name: 'net.fabricmc:fabric-loader:0.15.0' }, { name: 'net.fabricmc:intermediary:1.20.1' }] },
+    'tl/versions/Mein Pack/Mein Pack.json': { arguments: { game: ['--fml.forgeVersion', '47.2.0', '--fml.mcVersion', '1.20.1'] } }, ...game('tl/versions/Mein Pack'),
+    'Roaming/.tlauncher/legacy.properties': `minecraft.gamedir:${join(home, 'tll')}\n`, ...game('tll/home/1.12.2'),
+    'Roaming/sklauncher/launcher_profiles.json': { profiles: { s: { name: 'SK', lastVersionId: '1.19.4', gameDir: join(home, 'beta') } } }
+  })
+  const list = await findAll(null, { platform: 'win32', home, appData: app, localData: local })
+  assert.deepEqual(list.map((f) => [f.launcher, f.name, f.mcVersion, f.loader, f.loaderVersion].join(' | ')).sort(), [
+    'BetaCraft | Alt | b1.7.3 | vanilla | ',
+    'FTB App | FTB vanilla | 1.21.1 | vanilla | ',
+    'FTB App | FTB | 1.21.1 | neoforge | 21.1.95',
+    'GDLauncher | GD alt | 1.16.5 | forge | 36.2.0',
+    'GDLauncher | GD neu | 1.21.1 | neoforge | 21.1.95',
+    'HMCL | Pack | 1.20.1 | fabric | 0.16.9',
+    'SKLauncher | SK | 1.19.4 | vanilla | ',
+    'TL Legacy | 1.12.2 | 1.12.2 | vanilla | ',
+    'TLauncher | Fabric 1.20.1 | 1.20.1 | fabric | 0.15.0',
+    'TLauncher | Mein Pack | 1.20.1 | forge | 47.2.0',
+    'Technic Launcher | tekkit | 1.12.2 | forge | 14.23.5.2860',
+    'XMCL | XM extern | 1.20.1 | forge | 47.2.0',
+    'XMCL | XM | 1.20.1 | fabric | 0.16.9'
+  ].sort())
+  assert.equal(list.find((f) => f.name === 'GD neu')!.dir, join(elsewhere, 'instances', 'A', 'instance'))
+})
+
+test('Lunar, Feather, LabyMod und Badlion', async () => {
+  const home = temp()
+  const app = join(home, 'Roaming')
+  put(home, {
+    '.lunarclient/profiles/PvP/options.txt': '', '.lunarclient/profiles/PvP/versions/1.21.4/x': '', '.lunarclient/profiles/PvP/mods/fabric-1.21.4/a.jar': '',
+    '.lunarclient/profiles/1.8/.minecraft/options.txt': '',
+    'Roaming/.minecraft/options.txt': '', 'Roaming/.minecraft/saves/w/level.dat': '', 'Roaming/.minecraft/mods/fremd.jar': '',
+    'Roaming/.feather/user-mods/1.21.1-fabric/zoom.jar': '', 'Roaming/.feather/libraries/mods/1.20.1/lib.jar': '',
+    'Roaming/.minecraft/labymod-neo/addons/x.jar': '', 'Roaming/.minecraft/BLClient18/x': ''
+  })
+  const list = await findAll(null, { platform: 'win32', home, appData: app, localData: join(home, 'Local') })
+  assert.deepEqual(list.map((f) => [f.launcher, f.name, f.mcVersion, f.loader].join(' | ')).sort(), [
+    'Badlion Client | Badlion Client |  | vanilla', 'Feather Client | Feather Client 1.21.1 | 1.21.1 | fabric', 'LabyMod | LabyMod |  | vanilla',
+    'Lunar Client | 1.8 | 1.8 | vanilla', 'Lunar Client | PvP | 1.21.4 | fabric'
+  ])
+  // Die Mods kommen aus dem Ordner des Clients, nicht aus dem von Minecraft.
+  const feather = list.find((f) => f.launcher === 'Feather Client')!
+  const to = join(temp(), 'neu')
+  await copyGameDir(feather.dir, to, feather.loader, new AbortController().signal, () => {}, feather.modsDir)
+  assert.deepEqual([readdirSync(join(to, 'mods')), readdirSync(to).sort()], [['zoom.jar'], ['mods', 'options.txt', 'saves']])
+})
+
+test('von Android kopierte Ordner: PojavLauncher, MojoLauncher, MCinaBox', async () => {
+  const root = temp()
+  put(root, {
+    'PojavLauncher/.minecraft/launcher_profiles.json': { profiles: { a: { name: 'Pack', lastVersionId: 'fabric-loader-0.16.9-1.21.1', gameDir: './custom_instances/pack' }, b: { name: 'Alt', lastVersionId: '1.7.10' } } },
+    'PojavLauncher/custom_instances/pack/options.txt': '',
+    'MojoLauncher/instances/eins/mojo_instance.json': { name: 'Mojo', versionId: '1.20.4' }, 'MojoLauncher/instances/zwei/mojo_instance.json': { name: 'Geteilt', versionId: 'latest_release', sharedData: true }, 'MojoLauncher/shared_dir/options.txt': '',
+    'MCinaBox/gamedir/options.txt': '', 'MCinaBox/gamedir/versions/1.16.5/1.16.5.json': { id: '1.16.5' }
+  })
+  const names = async (dir: string): Promise<string[]> => (await inspect(join(root, dir), null)).map((f) => [f.launcher, f.name, f.mcVersion, f.loader].join(' | ')).sort()
+  assert.deepEqual(await names('PojavLauncher'), ['PojavLauncher | Alt | 1.7.10 | vanilla', 'PojavLauncher | Pack | 1.21.1 | fabric'])
+  assert.deepEqual(await names('MojoLauncher'), ['MojoLauncher | Geteilt |  | vanilla', 'MojoLauncher | Mojo | 1.20.4 | vanilla'])
+  assert.deepEqual(await names('MCinaBox'), ['MCinaBox | 1.16.5 | 1.16.5 | vanilla'])
+})
+
 test('Modrinth App vor Ende 2026', async () => {
   const root = temp()
   put(root, { 'profiles/alt/options.txt': '' })
@@ -100,6 +184,12 @@ test('Versionsnamen, Protokoll und Einstellungsdateien', () => {
   assert.equal(v('irgendwas'), null)
   assert.deepEqual(parseLog('args [--fml.neoForgeVersion, 21.1.95, --fml.fmlVersion, 4, --fml.mcVersion, 1.21.1]'), { mcVersion: '1.21.1', loader: 'neoforge', loaderVersion: '21.1.95' })
   assert.deepEqual(readIni('[General]\nname="A=B"\npfad=C:\\\\Spiele\n'), { name: 'A=B', pfad: 'C:\\Spiele' })
+})
+
+test('Versionsdateien: Loader aus Bibliotheken und Bestandteilen', () => {
+  assert.deepEqual(describeVersion({ libraries: [{ name: 'org.quiltmc:quilt-loader:0.26.0' }, { name: 'net.fabricmc:intermediary:1.20.1' }] }, 'Mein Pack'), { mcVersion: '1.20.1', loader: 'quilt', loaderVersion: '0.26.0' })
+  assert.deepEqual(describeVersion({ patches: [{ id: 'game', version: '1.21.1' }, { id: 'neoforge', version: '21.1.95' }] }, 'x'), { mcVersion: '1.21.1', loader: 'neoforge', loaderVersion: '21.1.95' })
+  assert.equal(describeVersion({}, 'ohne Angaben'), null)
 })
 
 test('kopiert Welten und Mods, aber weder Spieldateien noch Protokolle', async () => {

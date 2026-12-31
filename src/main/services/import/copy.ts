@@ -1,6 +1,6 @@
 import { constants } from 'node:fs'
 import { copyFile, mkdir, readdir, realpath, stat, statfs } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { t } from '../../../shared/i18n.ts'
 import type { Loader } from '../../../shared/types.ts'
 import { parallel, type DownloadProgress } from '../../core/http.ts'
@@ -8,18 +8,22 @@ import { parallel, type DownloadProgress } from '../../core/http.ts'
 /** Entsteht beim Spielen neu oder gehört dem anderen Launcher */
 const SKIP = new Set([
   'logs', 'crash-reports', 'natives', '.fabric', '.quilt', '.mixin.out', '.cache', 'debug',
-  'instance.json', 'minecraftinstance.json', 'profile.json', '.curseclient', '.navira-instance.json', '.navira-options.json', '.navira-mods.json',
+  'feather', '.hmcl', 'hmclversion.cfg', 'modpack.json', 'tlauncheradditional.json', 'mojo_instance.json', 'installedpacks', 'bin',
+  'instance.json', 'minecraftinstance.json', 'profile.json', '.curseclient', '.navira-instance.json', '.navira-options.json', '.navira-mods.json', '.navira-shared.json',
   // Hauptordner von Minecraft: Spieldateien, die hier schon gemeinsam liegen
-  'assets', 'libraries', 'versions', 'runtime', 'bin', 'staging', 'downloads', 'quickplay', 'clientid.txt', 'treatment_tags.json', 'updatelog.txt'
+  'assets', 'libraries', 'versions', 'home', 'runtime', 'staging', 'downloads', 'quickplay', 'clientid.txt', 'treatment_tags.json', 'updatelog.txt'
 ])
-const skipped = (name: string): boolean => SKIP.has(name) || /^(launcher_|webcache)/.test(name)
+const skipped = (name: string): boolean => SKIP.has(name) || /^(launcher_|webcache|natives|blclient|\.?labymod|sklauncher|tlauncher)/.test(name)
 /** Freier Platz, der nach dem Kopieren bleiben soll */
 const RESERVE = 500e6
 
 interface Item { from: string; to: string; size: number }
 
-async function collect(from: string, to: string, loader: Loader, signal: AbortSignal): Promise<Item[]> {
+async function collect(from: string, to: string, loader: Loader, modsDir: string | undefined, signal: AbortSignal): Promise<Item[]> {
   const items: Item[] = []
+  // In versions/<Name> liegt neben den Welten auch das Spiel selbst.
+  const own = basename(dirname(from)).toLowerCase() === 'versions' ? basename(from).toLowerCase() : null
+  const game = (name: string): boolean => own !== null && (name === `${own}.jar` || name === `${own}.json`)
   const walk = async (dir: string, target: string, top: boolean, above: string[]): Promise<void> => {
     signal.throwIfAborted()
     // Verknüpfte Ordner werden mitkopiert. Zeigt einer auf einen Ordner über sich, ist hier Schluss.
@@ -27,7 +31,7 @@ async function collect(from: string, to: string, loader: Loader, signal: AbortSi
     if (above.includes(real)) return
     for (const name of await readdir(dir)) {
       const lower = name.toLowerCase()
-      if (lower === 'session.lock' || (top && (skipped(lower) || (lower === 'mods' && loader === 'vanilla')))) continue
+      if (lower === 'session.lock' || (top && (skipped(lower) || game(lower) || (lower === 'mods' && (loader === 'vanilla' || !!modsDir))))) continue
       const path = join(dir, name)
       const info = await stat(path).catch(() => null)
       if (info?.isDirectory()) await walk(path, join(target, name), false, [...above, real])
@@ -35,12 +39,13 @@ async function collect(from: string, to: string, loader: Loader, signal: AbortSi
     }
   }
   await walk(from, to, true, [])
+  if (modsDir && loader !== 'vanilla') await walk(modsDir, join(to, 'mods'), false, [])
   return items
 }
 
 /** Kopiert Welten, Mods und Einstellungen. Das Original bleibt unverändert. */
-export async function copyGameDir(from: string, to: string, loader: Loader, signal: AbortSignal, report: (p: DownloadProgress) => void): Promise<void> {
-  const items = await collect(from, to, loader, signal)
+export async function copyGameDir(from: string, to: string, loader: Loader, signal: AbortSignal, report: (p: DownloadProgress) => void, modsDir?: string): Promise<void> {
+  const items = await collect(from, to, loader, modsDir, signal)
   const totalBytes = items.reduce((n, i) => n + i.size, 0)
   await mkdir(to, { recursive: true })
   const { bavail, bsize } = await statfs(to)

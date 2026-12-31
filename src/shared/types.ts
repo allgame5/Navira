@@ -41,6 +41,10 @@ export interface Profile {
   pack: { projectId: string; title: string; version: string } | null
   /** Kennung der Instanz in einem anderen Launcher, aus der diese kopiert wurde */
   importedFrom: string | null
+  /** Eigene Sortierung unter Instanzen, bei übernommenen der Name des Launchers */
+  group: string | null
+  /** Macht bei Tasten, Einstellungen und Serverliste mit. null = ja, außer bei Modpacks */
+  shared: boolean | null
   createdAt: number
   lastPlayed: number | null
   playTimeSec: number
@@ -48,7 +52,7 @@ export interface Profile {
 
 export type ProfileInput = Pick<
   Profile,
-  'name' | 'subtitle' | 'mcVersion' | 'loader' | 'loaderVersion' | 'ramMb' | 'image' | 'gameDir' | 'jvmArgs'
+  'name' | 'subtitle' | 'mcVersion' | 'loader' | 'loaderVersion' | 'ramMb' | 'image' | 'gameDir' | 'jvmArgs' | 'group' | 'shared'
 >
 
 /** Instanz eines anderen Launchers, die sich übernehmen lässt */
@@ -57,6 +61,7 @@ export interface ImportCandidate {
   /** Leer, wenn der Ordner zu keinem bekannten Launcher gehört */
   launcher: string
   name: string
+  /** Leer, wenn sie unbekannt ist und gewählt werden muss */
   mcVersion: string
   loader: Loader
   mods: number
@@ -64,6 +69,12 @@ export interface ImportCandidate {
   lastPlayed: number | null
   /** Schon einmal übernommen */
   imported: boolean
+}
+
+export interface ImportPick {
+  id: string
+  /** Nur nötig, wenn der andere Launcher die Version nicht verrät */
+  mcVersion?: string
 }
 
 /** Instanz aus dem Katalog von Navira */
@@ -97,6 +108,10 @@ export interface Settings {
   socials: boolean
   /** Minecraft-Einstellungen und Tasten in allen Instanzen gleich halten */
   sharedOptions: boolean
+  /** Serverliste in allen Instanzen gleich halten */
+  sharedServers: boolean
+  /** Resource Packs und Shader in allen Instanzen bereitlegen */
+  sharedPacks: boolean
   activeProfileId: string | null
   lastSeenRelease: string | null
   /** Die Einrichtungshilfe nach der Installation ist erledigt. */
@@ -292,7 +307,8 @@ export interface Api {
   listImports(): Promise<ImportCandidate[]>
   /** Fragt nach einem Ordner und sucht darin. null = abgebrochen */
   pickImportFolder(): Promise<ImportCandidate[] | null>
-  importProfiles(ids: string[]): Promise<Profile[]>
+  /** takeOptions: Tasten und Einstellungen der ersten gelten danach in allen Instanzen. */
+  importProfiles(picks: ImportPick[], takeOptions: boolean): Promise<Profile[]>
 
   listNavira(refresh?: boolean): Promise<NaviraOffer[]>
   installNavira(id: string): Promise<Profile>

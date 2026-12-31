@@ -1,5 +1,4 @@
-- Instanzen aus Prism, PolyMC, MultiMC, CurseForge, Modrinth App, ATLauncher und dem Minecraft Launcher übernehmen, mit Welten und Mods
-- Einrichtungshilfe nach der Installation. Unter Einstellungen → Umzug und Hilfe lässt sie sich jederzeit öffnen
-- Sync ist jetzt ein einziger Schalter. Nach dem Ausschalten geht das Einschalten ohne neuen Code
-- Navira-Instanzen können Voreinstellungen mitbringen
-- Einheitliche Abstände, Auswahlfelder und Rollleisten in allen Ansichten
+- Instanzen aus vielen weiteren Launchern und Clients übernehmen: GDLauncher, XMCL, FTB App, Technic, HMCL, BetaCraft, Lunar, Feather, LabyMod, Badlion, SKLauncher, TLauncher und TL Legacy. Von Android kopierte Ordner von PojavLauncher, MojoLauncher und MCinaBox gehen auch
+- Übernommene Instanzen stehen nach Launcher sortiert. Eigene Gruppen legst du beim Bearbeiten einer Instanz fest
+- Tasten und Einstellungen aus einer übernommenen Instanz lassen sich gleich in allen benutzen
+- Serverliste, Resource Packs und Shader sind auf Wunsch in allen Instanzen gleich. Abschalten geht unter Einstellungen

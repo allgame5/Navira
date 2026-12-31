@@ -120,7 +120,12 @@ export function SettingsView() {
             </Section>
             <Section title={t('Sync')}>
               <SyncSettings />
-              <Toggle label={t('Gleiche Minecraft-Einstellungen überall')} hint={t('Tasten, Grafik und Ton gelten in allen Instanzen. Modpacks und eigene Spielordner behalten ihre.')} checked={settings.sharedOptions} onChange={(sharedOptions) => saveSettings({ sharedOptions })} />
+            </Section>
+            <Section title={t('In allen Instanzen gleich')}>
+              <Toggle label={t('Tasten und Einstellungen')} hint={t('Tastenbelegung, Grafik und Ton. Einmal geändert, gilt es überall.')} checked={settings.sharedOptions} onChange={(sharedOptions) => saveSettings({ sharedOptions })} />
+              <Toggle label={t('Serverliste')} hint={t('Ein neuer Server steht beim nächsten Start in jeder Instanz.')} checked={settings.sharedServers} onChange={(sharedServers) => saveSettings({ sharedServers })} />
+              <Toggle label={t('Resource Packs und Shader')} hint={t('Liegen in jeder Instanz bereit und belegen nur einmal Platz.')} checked={settings.sharedPacks} onChange={(sharedPacks) => saveSettings({ sharedPacks })} />
+              <p className="text-xs leading-relaxed text-muted">{t('Welten und Mods bleiben getrennt. Modpacks machen nur mit, wenn du es in der Instanz einschaltest.')}</p>
             </Section>
             <Section title={t('Aussehen')}>
               <ThemePicker />

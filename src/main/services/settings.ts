@@ -21,6 +21,8 @@ const defaults = (): Settings => ({
   language: new Intl.NumberFormat().resolvedOptions().locale.startsWith('de') ? 'de' : 'en',
   socials: true,
   sharedOptions: true,
+  sharedServers: true,
+  sharedPacks: true,
   activeProfileId: null,
   lastSeenRelease: null,
   setupDone: false

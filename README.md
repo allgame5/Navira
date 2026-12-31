@@ -76,9 +76,25 @@ und geänderte erscheinen dort ohne neues Release, wie das geht, steht in dessen
 
 ## Aus anderen Launchern übernehmen
 
-`src/main/services/import/` findet Instanzen von Prism, PolyMC, MultiMC, CurseForge, Modrinth App, ATLauncher und dem Minecraft Launcher
-an den üblichen Orten. Alles andere geht über „Anderen Ordner wählen“. Der Launcher kopiert Welten, Mods und Einstellungen in eine neue
-Instanz, das Original bleibt unverändert. Ein weiterer Launcher kommt als Funktion in `sources.ts` dazu.
+`src/main/services/import/` liest die Daten der anderen Launcher und kopiert Welten, Mods und Einstellungen in eine neue Instanz.
+Das Original bleibt unverändert, übernommene Instanzen landen in einer Gruppe mit dem Namen des Launchers.
+
+| Datei | Launcher |
+| --- | --- |
+| `launchers.ts` | Minecraft Launcher, SKLauncher, Prism, PolyMC, MultiMC, CurseForge, Modrinth App, ATLauncher |
+| `more-launchers.ts` | GDLauncher, XMCL, FTB App, Technic, HMCL, BetaCraft, TLauncher, TL Legacy, MojoLauncher |
+| `clients.ts` | Lunar, Feather, LabyMod, Badlion |
+| `sources.ts` | wo gesucht wird und was in einem selbst gewählten Ordner steckt |
+
+- PojavLauncher, MojoLauncher und MCinaBox laufen nur auf Android. Ihren Ordner kopiert man auf den PC und wählt ihn aus.
+- Feather, LabyMod und Badlion spielen im Ordner von Minecraft und verraten die Version nicht immer. Dann fragt die Oberfläche.
+
+## In allen Instanzen gleich
+
+Vor dem Start und nach dem Beenden gleicht `services/sync.ts` ab, was gemeinsam sein soll: Tasten und Einstellungen über NaviraCORE,
+die Serverliste (`shared-servers.ts`, liegt im gemeinsamen Ordner und geht über Sync auch auf andere PCs) sowie Resource Packs und
+Shader (`shared-packs.ts`, harte Links aus `shared/`, Gelöschtes bleibt 30 Tage in `shared/removed/`). Modpacks und eigene Spielordner
+machen nicht mit, Packs aus übernommenen Instanzen auch nicht. Je Instanz lässt sich das umstellen.
 
 ## Einrichtung
 

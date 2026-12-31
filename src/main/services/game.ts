@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import type { GameState, Notice, Profile, Progress } from '../../shared/types.ts'
+import type { GameState, ImportPick, Notice, Profile, Progress } from '../../shared/types.ts'
 import { createLogParser, launcherLog, log } from '../core/log.ts'
 import type { PlayInfo } from '../core/presence.ts'
 import { activeSession } from './accounts.ts'
@@ -12,7 +12,7 @@ import { installModpack } from './modpack.ts'
 import { installNavira, updateNavira } from './navira/index.ts'
 import { gameDirOf, getProfile, recordSession } from './profiles.ts'
 import { clampRam, getSettings } from './settings.ts'
-import { afterGame, beforeGame, gameEnv } from './sync.ts'
+import { adoptOptions, afterGame, beforeGame, gameEnv } from './sync.ts'
 import { t } from '../../shared/i18n.ts'
 
 export interface GameEvents {
@@ -114,9 +114,10 @@ export const installPack = (projectId: string): Promise<Profile> => {
   })
 }
 
-export const importInstances = (ids: string[]): Promise<Profile[]> =>
+export const importInstances = (picks: ImportPick[], takeOptions: boolean): Promise<Profile[]> =>
   exclusive('import', async (signal) => {
-    const { done, failed } = await importProfiles(ids, progressReporter('import'), signal)
+    const { done, failed } = await importProfiles(picks, progressReporter('import'), signal)
+    if (takeOptions) adoptOptions(done)
     events.profilesChanged()
     if (failed.length) events.notice({ kind: 'error', title: t('Nicht alles übernommen'), body: failed.join('\n') })
     const [first] = done

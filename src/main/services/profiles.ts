@@ -20,6 +20,9 @@ const REPLACED_IMAGES: Record<string, string> = {
 const OLD_FROST_TEXT = 'Eine lange Nacht im Schnee. Halte die Fackeln bereit.'
 const CITY_TEXT = 'Tief unter der Erde brennt noch Licht. Bleib leise.'
 
+/** 1.6.0 hat den Launcher nur im Untertitel vermerkt. */
+const formerGroup = (p: Profile): string | null => (p.importedFrom && /^(?:Übernommen von|Imported from) (.+)$/.exec(p.subtitle)?.[1]) || null
+
 /** Ergänzt Angaben, die es in Profilen aus früheren Versionen noch nicht gab. */
 export function upgradeProfile(p: Profile & { fabricVersion?: string | null }): Profile {
   const { fabricVersion, ...rest } = p
@@ -31,6 +34,8 @@ export function upgradeProfile(p: Profile & { fabricVersion?: string | null }): 
     navira: p.navira ?? null,
     pack: p.pack ?? null,
     importedFrom: p.importedFrom ?? null,
+    group: p.group === undefined ? formerGroup(p) : p.group,
+    shared: p.shared ?? null,
     image: REPLACED_IMAGES[p.image] ?? p.image,
     subtitle: p.image === 'preset:frost' && p.subtitle === OLD_FROST_TEXT ? CITY_TEXT : p.subtitle
   }
@@ -66,7 +71,9 @@ function sanitize(input: ProfileInput): ProfileInput {
     ramMb: input.ramMb === null ? null : clampRam(Number(input.ramMb) || 2048),
     image: input.image,
     gameDir: input.gameDir || null,
-    jvmArgs: String(input.jvmArgs ?? '').trim()
+    jvmArgs: String(input.jvmArgs ?? '').trim(),
+    group: String(input.group ?? '').trim().slice(0, 30) || null,
+    shared: typeof input.shared === 'boolean' ? input.shared : null
   }
 }
 

@@ -1,5 +1,5 @@
 import { safeStorage } from 'electron'
-import { mkdirSync, readFileSync, watch, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, watch, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { THEMES, type Theme } from '../../shared/brand.ts'
 import { t } from '../../shared/i18n.ts'
@@ -15,6 +15,8 @@ import { writeStartOptions } from './fast-options.ts'
 import { readState } from './navira/files.ts'
 import { gameDirOf, listProfiles } from './profiles.ts'
 import { getSettings, updateSettings } from './settings.ts'
+import { applyPacks, harvestPacks, type Packs } from './shared-packs.ts'
+import { applyServers, harvestServers, type Server } from './shared-servers.ts'
 import { CORE_SERVER } from './sync-config.ts'
 import { activeUuid, joinMojang, keyFolder, reconnect } from './socials.ts'
 
@@ -27,7 +29,7 @@ const CHECK_MS = 60_000
 /** Ein langsamer Server darf den Spielstart nicht aufhalten. */
 const LAUNCH_WAIT_MS = 4000
 /** Alles andere hängt am PC, etwa Arbeitsspeicher, Java oder Fenstergröße. */
-const LAUNCHER_KEYS = ['language', 'minimizeOnLaunch', 'discordPresence', 'showSnapshots', 'fullscreen', 'socials', 'sharedOptions'] as const satisfies readonly (keyof Settings)[]
+const LAUNCHER_KEYS = ['language', 'minimizeOnLaunch', 'discordPresence', 'showSnapshots', 'fullscreen', 'socials', 'sharedOptions', 'sharedServers', 'sharedPacks'] as const satisfies readonly (keyof Settings)[]
 const LAUNCHER = 'launcher#'
 
 interface Events {
@@ -294,7 +296,43 @@ export function assertNoWaitingKey(): void {
 // ---------------------------------------------------------------- Minecraft
 
 /** Modpacks bringen eigene Einstellungen mit, eigene Spielordner gehören dem Nutzer. */
-const shares = (p: Profile): boolean => getSettings().sharedOptions && !p.pack && !p.gameDir && sharesOptions(p.mcVersion)
+const joins = (p: Profile): boolean => !p.gameDir && (p.shared ?? !p.pack)
+const shares = (p: Profile): boolean => getSettings().sharedOptions && joins(p) && sharesOptions(p.mcVersion)
+const sharesServers = (p: Profile): boolean => getSettings().sharedServers && joins(p)
+/** Übernommene Instanzen bringen oft Dutzende Packs mit, die sonst überall auftauchen würden. */
+const sharesPacks = (p: Profile): boolean => getSettings().sharedPacks && joins(p) && (p.shared === true || !p.importedFrom)
+
+/** Stand beim letzten Start. Der Unterschied danach ist das, was in dieser Instanz geändert wurde. */
+interface SharedMemory { servers?: Server[]; packs?: Packs }
+const memoryFile = (dir: string): string => join(dir, '.navira-shared.json')
+
+function loadMemory(dir: string): SharedMemory {
+  try {
+    return JSON.parse(readFileSync(memoryFile(dir), 'utf8')) as SharedMemory
+  } catch {
+    return {}
+  }
+}
+
+/** Serverliste und Packs: erst Änderungen dieser Instanz einsammeln, vor dem Start auch den gemeinsamen Stand hineinlegen */
+function shareData(p: Profile, starting: boolean): void {
+  const dir = gameDirOf(p)
+  const memory = loadMemory(dir)
+  const next = { ...memory }
+  if (sharesServers(p)) {
+    careful(() => {
+      harvestServers(dir, memory.servers)
+      if (starting) next.servers = applyServers(dir)
+    })
+  }
+  if (sharesPacks(p)) {
+    careful(() => {
+      harvestPacks(dir, memory.packs)
+      if (starting) next.packs = applyPacks(dir, memory.packs)
+    })
+  }
+  if (starting) careful(() => writeFileSync(memoryFile(dir), JSON.stringify(next)))
+}
 
 const careful = (work: () => void): void => {
   try {
@@ -304,8 +342,21 @@ const careful = (work: () => void): void => {
   }
 }
 
+/** Macht die Tasten und Einstellungen der ersten passenden Instanz zu denen für alle. */
+export function adoptOptions(profiles: Profile[]): void {
+  const from = profiles.find((p) => shares(p) && existsSync(join(gameDirOf(p), 'options.txt')))
+  if (!from) return
+  careful(() => {
+    // Gegenüber einem leeren Stand gilt jede Einstellung als geändert.
+    writeFileSync(join(gameDirOf(from), '.navira-options.json'), '{}')
+    harvestOptions(gameDirOf(from))
+  })
+  pokeSync()
+}
+
 export async function beforeGame(profile: Profile): Promise<void> {
   if (client?.connected) await Promise.race([client.run(), delay(LAUNCH_WAIT_MS)])
+  shareData(profile, true)
   const dir = gameDirOf(profile)
   const preset = profile.navira ? (await readState(dir)).options : undefined
   if (!shares(profile)) return careful(() => { if (preset) writeStartOptions(dir, profile.mcVersion, preset) })
@@ -319,6 +370,7 @@ export async function beforeGame(profile: Profile): Promise<void> {
 }
 
 export function afterGame(profile: Profile): void {
+  shareData(profile, false)
   if (shares(profile)) careful(() => harvestOptions(gameDirOf(profile)))
   pokeSync()
 }

@@ -105,7 +105,7 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
       const dir = await pick({ title: t('Ordner einer Instanz oder eines Launchers wählen'), properties: ['openDirectory', 'showHiddenFiles'] })
       return dir ? imports.inspectFolder(dir) : null
     },
-    importProfiles: (ids) => game.importInstances(ids),
+    importProfiles: (picks, takeOptions) => game.importInstances(picks, takeOptions),
 
     listNavira: (refresh) => listNavira(refresh),
     installNavira: (id) => game.installInstance(id),

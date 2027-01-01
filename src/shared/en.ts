@@ -816,7 +816,7 @@ export const en: Record<string, string> = {
   'Hier ist gerade nichts.': 'Nothing here right now.',
   'Garderobe': 'Wardrobe',
   'Garderobe öffnen': 'Open wardrobe',
-  'Herbst': 'Autumn', 'Bambus': 'Bamboo', 'Koralle': 'Coral', 'Stadt': 'City', 'Nacht': 'Night',
+  'Stadt': 'City', 'Nacht': 'Night',
   'Stehen': 'Stand', 'Winken': 'Wave', 'Gehen': 'Walk', 'Rennen': 'Run', 'Tanzen': 'Dance', 'Jubeln': 'Cheer', 'Klatschen': 'Clap',
   'Verbeugen': 'Bow', 'Springen': 'Jump', 'Drehen': 'Spin', 'Sitzen': 'Sit',
   'Skin nicht geladen': "Skin couldn't be loaded",

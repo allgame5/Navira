@@ -1,9 +1,10 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import type { GameState, ImportPick, Notice, Profile, Progress } from '../../shared/types.ts'
+import type { GameState, ImportPick, InstanceContent, Notice, Profile, Progress, UpdatePick } from '../../shared/types.ts'
 import { createLogParser, launcherLog, log } from '../core/log.ts'
 import type { PlayInfo } from '../core/presence.ts'
 import { activeSession } from './accounts.ts'
 import { buildCommand } from './command.ts'
+import { updateContent as applyUpdates } from './content.ts'
 import { listCrashes } from './crashes.ts'
 import { importProfiles } from './import/index.ts'
 import { install, type InstallRequest, type Installation } from './installer.ts'
@@ -106,13 +107,32 @@ export const installVersion = (mcVersion: string): Promise<void> => {
   })
 }
 
-export const installPack = (projectId: string): Promise<Profile> => {
+export const installPack = (projectId: string, versionId?: string): Promise<Profile> => {
   const key = `pack:${projectId}`
   return exclusive(key, async (signal) => {
-    const profile = await installModpack(projectId, progressReporter(key), signal)
+    const profile = await installModpack(projectId, progressReporter(key), signal, versionId)
     events.profilesChanged()
     events.notice({ kind: 'success', title: t('{0} ist installiert', profile.name), body: t('Du findest das Modpack unter Instanzen. Minecraft wird beim ersten Start geladen.') })
     return profile
+  })
+}
+
+export function assertNotRunning(id: string): void {
+  if (getGameStates().some((s) => s.key === id)) throw new Error(t('Die Instanz wird gerade benutzt.'))
+}
+
+/** Aktualisiert Mods und andere Inhalte. Währenddessen kann die Instanz nicht starten. */
+export const updateContent = async (
+  type: InstanceContent, id: string, picks: UpdatePick[], world: string | undefined, discard: (path: string) => Promise<void>
+): Promise<void> => {
+  assertNotRunning(id)
+  const profile = getProfile(id)
+  await exclusive(id, async (signal) => {
+    const report = progressReporter(id)
+    const stage = t('Updates werden geladen')
+    report(stage)
+    await applyUpdates(type, profile, picks, world, { signal, discard, onProgress: (x) => report(stage, x) })
+    events.notice({ kind: 'success', title: picks.length === 1 ? t('1 Update installiert') : t('{0} Updates installiert', picks.length), body: t('Für {0}.', profile.name) })
   })
 }
 

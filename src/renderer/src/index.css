@@ -130,3 +130,23 @@
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }
+
+/* Beschreibungen und Changelogs von Modrinth */
+.rich {
+  @apply text-sm leading-relaxed break-words text-ink/85;
+  > * + * { margin-top: 0.75em; }
+  h1, h2, h3, h4 { @apply mt-5 font-bold text-ink; }
+  h1 { font-size: 1.25rem; }
+  h2 { font-size: 1.1rem; }
+  ul { @apply list-disc pl-5; }
+  ol { @apply list-decimal pl-5; }
+  a { @apply text-accent-bright hover:underline; }
+  img { @apply inline-block max-w-full rounded-lg; }
+  code { @apply rounded bg-white/10 px-1 py-0.5 text-[0.85em]; }
+  pre { @apply overflow-x-auto rounded-lg bg-black/35 p-3; }
+  pre code { @apply bg-transparent p-0; }
+  blockquote { @apply border-l-2 border-white/20 pl-3 text-muted; }
+  hr { @apply border-white/12; }
+  table { @apply block overflow-x-auto; }
+  th, td { @apply border border-white/12 px-2 py-1 text-left; }
+}

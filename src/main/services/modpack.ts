@@ -66,7 +66,7 @@ async function packImage(gallery: { url: string; featured: boolean }[]): Promise
 
 /** Lädt ein Modpack und legt daraus eine neue Instanz an. Minecraft selbst folgt beim ersten Start. */
 export async function installModpack(
-  projectId: string, report: (stage: string, p?: DownloadProgress) => void, signal: AbortSignal
+  projectId: string, report: (stage: string, p?: DownloadProgress) => void, signal: AbortSignal, versionId?: string
 ): Promise<Profile> {
   report(t('Modpack wird geladen'))
   const id = encodeURIComponent(projectId)
@@ -74,7 +74,7 @@ export async function installModpack(
     fetchJson<{ id: string; title: string; description: string; gallery: { url: string; featured: boolean }[] }>(`${MODRINTH}/project/${id}`, signal),
     fetchJson<ContentVersion[]>(`${MODRINTH}/project/${id}/version`, signal)
   ])
-  const version = versions.find((v) => v.version_type === 'release') ?? versions[0]
+  const version = versionId ? versions.find((v) => v.id === versionId) : (versions.find((v) => v.version_type === 'release') ?? versions[0])
   if (!version) throw new Error(t('Keine ladbare Datei für {0}.', project.title))
   const file = primaryFile(version)
   const profileId = randomUUID()

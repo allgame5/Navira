@@ -99,7 +99,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
   )
 }
 
-export function Modal({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+export function Modal({ title, onClose, children, footer, wide }: { wide?: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     ref.current?.showModal()
@@ -112,7 +112,7 @@ export function Modal({ title, onClose, children, footer }: { title: string; onC
       onCancel={(e) => { e.preventDefault(); onClose() }}
       onMouseDown={(e) => e.target === ref.current && onClose()}
       tabIndex={-1}
-      className="animate-pop m-auto w-full max-w-2xl overflow-hidden outline-none rounded-2xl glass bg-panel/85! text-ink backdrop:bg-black/60 backdrop:backdrop-blur-sm"
+      className={`animate-pop m-auto w-full ${wide ? 'max-w-4xl' : 'max-w-2xl'} overflow-hidden outline-none rounded-2xl glass bg-panel/85! text-ink backdrop:bg-black/60 backdrop:backdrop-blur-sm`}
     >
       <div className="flex max-h-[84vh] flex-col">
         <header className="flex items-center justify-between py-4 pr-4 pl-6">

@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { en } from '../src/shared/en.ts'
+import * as labels from '../src/renderer/src/components/content/labels.ts'
 import { setLanguage, t } from '../src/shared/i18n.ts'
 
 const SRC = join(import.meta.dirname, '../src')
@@ -22,6 +23,15 @@ test('Englisch: jeder Text ist übersetzt, mit denselben Platzhaltern', () => {
   assert.deepEqual(used.filter((k) => !(k in en)), [])
   const slots = (s: string): string => [...new Set(s.match(/\{\d\}/g) ?? [])].sort().join()
   assert.deepEqual(Object.entries(en).filter(([de, text]) => slots(de) !== slots(text)).map(([de]) => de), [])
+})
+
+test('Englisch: Kategorien und Sortierungen von Modrinth', () => {
+  const { TYPE_LABELS, SORT_LABELS, VERSION_LABELS, CATEGORY_LABELS, FILTERS } = labels
+  const groups = Object.values(FILTERS).flat()
+  const names = [TYPE_LABELS, SORT_LABELS, VERSION_LABELS, CATEGORY_LABELS].flatMap((x) => Object.values(x))
+  assert.deepEqual([...names, ...groups.map((g) => g.title)].filter((k) => !(k in en)), [])
+  // Auflösungen wie 16x brauchen keinen Namen.
+  assert.deepEqual(groups.flatMap((g) => g.values).filter((c) => !(c in CATEGORY_LABELS) && !/^\d+x/.test(c)), [])
 })
 
 test('Sprache umschalten', () => {

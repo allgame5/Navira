@@ -1,6 +1,6 @@
-- Neu: Direkt aus dem Launcher einem Server beitreten, über das Server-Symbol neben Launch. Unter Einstellungen → Server geht das auch bei jedem Start
-- Der NoRisk Client hat jetzt einen eigenen Import mit Namen, Version, Loader, Arbeitsspeicher, Spielzeit und deinen Mods
-- Der Import durchsucht jetzt den ganzen PC und findet Instanzen auch von Launchern und Clients, die er nicht kennt. Er erkennt sie an den Dateien von Minecraft
-- Ist eine Version nur geschätzt, lässt sie sich vor dem Übernehmen ändern
-- Behoben: Ein gelöschtes Resource Pack oder ein Shader konnte aus einer anderen Instanz zurückkommen
-- 140 Launcher und Clients werden beim Import mit ihrem richtigen Namen angezeigt und danach gruppiert
+- Neu: Übersicht vor dem Installieren mit Beschreibung, Bildern, Versionen und allem, was mitinstalliert wird. Klicke dafür unter Browse auf einen Eintrag
+- Filter nach Kategorie und Sortierung für Mods, Modpacks, Resource Packs, Shader und Datapacks
+- Updates für installierte Mods: Du siehst, was sich ändert, und wählst aus, was aktualisiert wird. Einzelne Mods lassen sich dauerhaft ausnehmen
+- Installierte Mods zeigen jetzt Bild, Version und was sie machen, auch wenn sie nicht von Modrinth sind
+- Suche, Filter und Sortierung für Installiertes. Mehrere auf einmal aktivieren, deaktivieren, aktualisieren oder entfernen
+- Warnung, wenn eine andere Mod das braucht, was du entfernst, und Hinweis auf fehlende Mods

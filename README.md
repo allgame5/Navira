@@ -152,7 +152,8 @@ src/
       command.ts, game.ts  Startbefehl, Prozess, Spielzeit, Abstürze
       discord.ts           Discord-Status, App-ID und Bildname in discord-config.ts
       updater.ts           Auto-Updates über GitHub Releases
-      content.ts           Mods, Resource Packs, Shader und Datapacks von Modrinth
+      content.ts           Mods, Resource Packs, Shader und Datapacks von Modrinth: suchen, installieren, aktualisieren
+      content-info.ts      Installierte Dateien erkennen, Übersicht zu Projekten, Updates mit Changelog
       modpack.ts           Modpacks von Modrinth als eigene Instanz
       import/              Instanzen aus anderen Launchern finden und kopieren
       navira/              Instanzen aus Navira_Instances: Liste, Dateien, Installieren und Aktualisieren

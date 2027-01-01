@@ -244,6 +244,62 @@ export interface ContentHit {
   author: string
   downloads: number
   iconUrl: string | null
+  categories: string[]
+  updated: string
+}
+
+export const SORT_ORDERS = ['relevance', 'downloads', 'follows', 'newest', 'updated'] as const
+export type SortOrder = (typeof SORT_ORDERS)[number]
+
+export interface SearchFilter {
+  sort: SortOrder
+  /** Alle gewählten Kategorien müssen passen */
+  categories: string[]
+  /** Nur bei Modpacks, sonst gibt die Instanz Version und Loader vor */
+  mcVersion?: string
+  loader?: Loader
+}
+
+export type VersionType = 'release' | 'beta' | 'alpha'
+
+export interface ProjectVersion {
+  id: string
+  number: string
+  type: VersionType
+  published: string
+  size: number
+  mcVersions: string[]
+  changelog: string
+}
+
+/** Alles, was die Übersicht zu einem Projekt zeigt */
+export interface ProjectDetails {
+  id: string
+  title: string
+  author: string
+  description: string
+  /** Markdown, teils mit HTML */
+  body: string
+  iconUrl: string | null
+  url: string
+  sourceUrl: string | null
+  issuesUrl: string | null
+  categories: string[]
+  downloads: number
+  follows: number
+  published: string
+  updated: string
+  license: string
+  gallery: { url: string; title: string }[]
+  /** Nur was zur Instanz passt, neueste zuerst */
+  versions: ProjectVersion[]
+}
+
+/** Was eine Installation alles lädt. Das erste Element ist das gewählte Projekt. */
+export interface InstallPlan {
+  items: { projectId: string; title: string; iconUrl: string | null; version: string; size: number }[]
+  /** Namen installierter Mods, die sich nicht damit vertragen */
+  conflicts: string[]
 }
 
 export interface InstalledContent {
@@ -252,6 +308,43 @@ export interface InstalledContent {
   projectId: string | null
   enabled: boolean
   size: number
+  /** Wird bei „Alle aktualisieren“ ausgelassen */
+  hold: boolean
+}
+
+/** Angaben zu einer installierten Datei, von Modrinth oder aus der Datei selbst */
+export interface ContentInfo {
+  file: string
+  /** null = nicht auf Modrinth gefunden */
+  projectId: string | null
+  title: string
+  description: string
+  iconUrl: string | null
+  version: string
+  versionId: string | null
+  categories: string[]
+  /** Projekte, ohne die diese Mod nicht läuft */
+  needs: string[]
+  /** Davon nicht installiert */
+  missing: { projectId: string; title: string }[]
+  /** Gehört zu einer Navira-Instanz und wird mit ihr aktualisiert */
+  managed: boolean
+}
+
+export interface ContentUpdate {
+  file: string
+  projectId: string
+  title: string
+  iconUrl: string | null
+  current: string
+  next: ProjectVersion
+  /** Alle Versionen seit der installierten, neueste zuerst */
+  changes: ProjectVersion[]
+}
+
+export interface UpdatePick {
+  file: string
+  versionId: string
 }
 
 /** setup = auf diesem PC gibt es noch keinen Schlüssel für NaviraSocials */
@@ -358,13 +451,20 @@ export interface Api {
   listSessions(): Promise<PlaySession[]>
 
   /** profileId = null durchsucht alles, sonst nur Passendes für die Instanz */
-  searchContent(type: ContentType, query: string, profileId: string | null, offset: number): Promise<{ hits: ContentHit[]; total: number }>
-  /** world ist nur bei Datapacks nötig */
-  installContent(type: InstanceContent, projectId: string, profileId: string, world?: string): Promise<string[]>
-  installModpack(projectId: string): Promise<Profile>
+  searchContent(type: ContentType, query: string, profileId: string | null, offset: number, filter: SearchFilter): Promise<{ hits: ContentHit[]; total: number }>
+  getProject(type: ContentType, projectId: string, profileId: string | null): Promise<ProjectDetails>
+  planInstall(type: InstanceContent, projectId: string, profileId: string, versionId?: string, world?: string): Promise<InstallPlan>
+  /** world ist nur bei Datapacks nötig. Ohne versionId kommt die neueste passende Version. Eine andere Version ersetzt die installierte. */
+  installContent(type: InstanceContent, projectId: string, profileId: string, world?: string, versionId?: string): Promise<string[]>
+  installModpack(projectId: string, versionId?: string): Promise<Profile>
   listContent(type: InstanceContent, profileId: string, world?: string): Promise<InstalledContent[]>
   toggleContent(type: InstanceContent, profileId: string, file: string, world?: string): Promise<void>
   removeContent(type: InstanceContent, profileId: string, file: string, world?: string): Promise<void>
+  /** Sucht die Dateien auf Modrinth. Dauert länger als listContent. */
+  inspectContent(type: InstanceContent, profileId: string, world?: string): Promise<ContentInfo[]>
+  checkContentUpdates(type: InstanceContent, profileId: string, world?: string): Promise<ContentUpdate[]>
+  updateContent(type: InstanceContent, profileId: string, picks: UpdatePick[], world?: string): Promise<void>
+  holdContent(type: InstanceContent, profileId: string, file: string, hold: boolean, world?: string): Promise<void>
   listWorlds(profileId: string): Promise<string[]>
 
   getSocials(): Promise<SocialsState>
@@ -424,6 +524,7 @@ export const API_METHODS = [
   'listJava', 'pickJava',
   'getLogs', 'clearLogs', 'exportLogs', 'listCrashes', 'readCrash', 'listSessions',
   'searchContent', 'installContent', 'installModpack', 'listContent', 'toggleContent', 'removeContent', 'listWorlds',
+  'getProject', 'planInstall', 'inspectContent', 'checkContentUpdates', 'updateContent', 'holdContent',
   'getSocials', 'socialsEnable', 'socialsReconnect', 'socialsHistory', 'socialsRead', 'socialsTyping', 'socialsSend',
   'socialsImage', 'socialsSkin', 'socialsTrust', 'socialsCode', 'socialsAdd', 'socialsAccept', 'socialsRemove',
   'getSync', 'syncOn', 'syncJoin', 'syncCode', 'syncOff', 'syncReset', 'syncErase', 'openSharedFolder', 'getTheme', 'setTheme',

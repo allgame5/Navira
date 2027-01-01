@@ -10,6 +10,7 @@ import { sharedDir } from './naviracore/index.ts'
 import * as accounts from './services/accounts.ts'
 import { MS_CLIENT_ID } from './services/auth-config.ts'
 import * as content from './services/content.ts'
+import * as info from './services/content-info.ts'
 import * as crashes from './services/crashes.ts'
 import { syncDiscord } from './services/discord.ts'
 import * as game from './services/game.ts'
@@ -166,12 +167,22 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
     readCrash: (path) => crashes.readCrash(path),
     listSessions: async () => profiles.listSessions(),
 
-    searchContent: (type, query, id, offset) => content.searchContent(type, query, id ? profiles.getProfile(id) : null, offset),
-    installContent: (type, projectId, id, world) => content.installContent(type, projectId, profiles.getProfile(id), world),
-    installModpack: (projectId) => game.installPack(projectId),
+    searchContent: (type, query, id, offset, filter) => content.searchContent(type, query, id ? profiles.getProfile(id) : null, offset, filter),
+    getProject: (type, projectId, id) => info.getProject(type, projectId, id ? profiles.getProfile(id) : null),
+    planInstall: (type, projectId, id, versionId, world) => content.planInstall(type, projectId, profiles.getProfile(id), versionId, world),
+    installContent: (type, projectId, id, world, versionId) => {
+      // Eine andere Version ersetzt eine Datei, die Minecraft vielleicht gerade benutzt.
+      if (versionId) game.assertNotRunning(id)
+      return content.installContent(type, projectId, profiles.getProfile(id), world, versionId, { discard: (path) => shell.trashItem(path) })
+    },
+    installModpack: (projectId, versionId) => game.installPack(projectId, versionId),
     listContent: (type, id, world) => content.listContent(type, profiles.getProfile(id), world),
     toggleContent: (type, id, file, world) => content.toggleContent(type, profiles.getProfile(id), file, world),
     removeContent: (type, id, file, world) => shell.trashItem(content.contentFile(type, profiles.getProfile(id), file, world)),
+    inspectContent: (type, id, world) => info.inspectContent(type, profiles.getProfile(id), world),
+    checkContentUpdates: (type, id, world) => info.checkUpdates(type, profiles.getProfile(id), world),
+    updateContent: (type, id, picks, world) => game.updateContent(type, id, picks, world, (path) => shell.trashItem(path)),
+    holdContent: (type, id, file, hold, world) => content.holdContent(type, profiles.getProfile(id), file, hold, world),
     listWorlds: (id) => content.listWorlds(profiles.getProfile(id)),
 
     getSocials: async () => socials.getSocials(),

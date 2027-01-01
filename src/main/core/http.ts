@@ -34,11 +34,15 @@ export class HttpError extends Error {
   }
 }
 
-export async function fetchText(url: string, signal?: AbortSignal): Promise<string> {
+/** Mit body wird daraus eine POST-Anfrage mit JSON. */
+export async function fetchText(url: string, signal?: AbortSignal, body?: unknown): Promise<string> {
   for (let attempt = 1; ; attempt++) {
     try {
       const timeout = AbortSignal.timeout(STALL_MS)
-      const res = await fetch(url, { headers: HEADERS, signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
+      const res = await fetch(url, {
+        ...(body === undefined ? { headers: HEADERS } : { method: 'POST', headers: { ...HEADERS, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout
+      })
       if (!res.ok) throw new HttpError(res.status, url)
       return await res.text()
     } catch (e) {
@@ -53,8 +57,8 @@ export async function fetchText(url: string, signal?: AbortSignal): Promise<stri
   }
 }
 
-export const fetchJson = async <T>(url: string, signal?: AbortSignal): Promise<T> =>
-  JSON.parse(await fetchText(url, signal)) as T
+export const fetchJson = async <T>(url: string, signal?: AbortSignal, body?: unknown): Promise<T> =>
+  JSON.parse(await fetchText(url, signal, body)) as T
 
 export const delay = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 

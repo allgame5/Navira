@@ -175,6 +175,43 @@ jobs:
           gh release edit "$TAG" --draft=false --latest
           echo "Veröffentlicht: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
 
+      # Reicht die Installer bei VirusTotal ein, damit die Download-Seite der Website einen
+      # Bericht zu jeder Datei zeigen kann. Läuft nach dem Veröffentlichen, damit niemand darauf
+      # wartet, und ohne hinterlegten Schlüssel gar nicht. Ein Ausfall hält das Release nicht auf.
+      - name: An VirusTotal schicken
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: |
+          if [ -z "$VT_API_KEY" ]; then
+            echo "::notice::Kein VT_API_KEY hinterlegt, Einreichung übersprungen"
+            exit 0
+          fi
+          cd "$FILES"
+          shopt -s nullglob
+          echo "## VirusTotal" >> "$GITHUB_STEP_SUMMARY"
+          for file in *.exe *.deb *.rpm *.AppImage *.pacman *.tar.gz; do
+            # Dateien über 32 MB brauchen eine eigene Upload-Adresse, unsere sind alle größer
+            url=$(curl -sf --retry 2 -H "x-apikey: $VT_API_KEY" \
+              https://www.virustotal.com/api/v3/files/upload_url | jq -r '.data // empty')
+            if [ -z "$url" ]; then
+              echo "::warning::Keine Upload-Adresse für $file erhalten"
+              continue
+            fi
+            sum=$(sha256sum "$file" | cut -d' ' -f1)
+            if curl -sf --retry 2 -X POST "$url" -H "x-apikey: $VT_API_KEY" -F "file=@$file" -o /dev/null; then
+              echo "- [$file](https://www.virustotal.com/gui/file/$sum)" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::$file konnte nicht eingereicht werden"
+              echo "- $file: nicht eingereicht" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            # Der kostenlose Zugang erlaubt vier Anfragen pro Minute, wir brauchen zwei je Datei
+            sleep 30
+          done
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Die Auswertung dauert einige Minuten." >> "$GITHUB_STEP_SUMMARY"
+
   # Legt die Dateien im getrennten Branch "installers" unter installers/<version>/ ab.
   # main und die Builds bleiben davon unberührt.
   # Nur bei manuellem Start: Jede Version belegt rund 1 GB Git-LFS-Speicher, die Dateien stehen auch im Release.

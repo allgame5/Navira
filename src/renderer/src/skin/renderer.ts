@@ -100,6 +100,7 @@ export class SkinRenderer {
   #emoteStart = 0
   #clock = 0
   #request = 0
+  #shown = ''
   /** Drehung der Figur, von der Maus */
   yaw = 0.42
   pitch = 0.06
@@ -144,6 +145,9 @@ export class SkinRenderer {
   /** Lädt Skin und Cape. Wird inzwischen etwas anderes verlangt, gewinnt das Spätere. */
   async show(skin: string, slim: boolean, cape: string | null): Promise<void> {
     const request = ++this.#request
+    // Nur eine andere Haltung: Alles ist schon geladen.
+    const key = `${slim}|${skin}|${cape}`
+    if (key === this.#shown) return
     const [image, capeImage] = await Promise.all([loadImage(skin), cape ? loadImage(cape).catch(() => null) : null])
     if (request !== this.#request) return
     const picture = modernSkin(image)
@@ -156,6 +160,7 @@ export class SkinRenderer {
       this.#capeCount = this.#mesh(this.#cape, buildMesh([CAPE], 64, 32))
     }
     this.#ready = true
+    this.#shown = key
   }
 
   play(emote: Motion): void {

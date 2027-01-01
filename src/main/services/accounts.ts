@@ -86,6 +86,12 @@ export function removeAccount(uuid: string): void {
   save({ accounts: v.accounts.filter((a) => a.uuid !== uuid), active: v.active === uuid ? null : v.active })
 }
 
+/** Nach einem Wechsel in der Garderobe zeigt der Launcher gleich den neuen Kopf. */
+export function setSkin(uuid: string, skinUrl: string): void {
+  const v = load()
+  save({ ...v, accounts: v.accounts.map((a) => (a.uuid === uuid ? { ...a, skinUrl } : a)) })
+}
+
 function refresh(account: StoredAccount): Promise<StoredAccount> {
   // Refresh-Tokens sind einmalig gültig, daher nie zweimal gleichzeitig erneuern.
   let job = refreshing.get(account.uuid)

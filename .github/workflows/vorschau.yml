@@ -1,0 +1,54 @@
+name: Vorschau
+
+# Prüft andere Branches als main und macht Bilder der Oberfläche. Veröffentlicht nichts.
+on:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vorschau-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Bilder der Oberfläche
+        run: |
+          npm install --no-save playwright-core
+          node tests/vorschau/bilder.mjs
+      - name: App startet
+        run: |
+          export NAVIRA_DATA_DIR="$RUNNER_TEMP/daten" NAVIRA_SHARED_DIR="$RUNNER_TEMP/navira"
+          timeout 45 xvfb-run -a npx electron . --no-sandbox > app.log 2>&1 || true
+          cat app.log
+          test -f "$NAVIRA_DATA_DIR/config/settings.json" || ls -R "$NAVIRA_DATA_DIR" | head -40
+          ! grep -E "Uncaught|UnhandledPromise|TypeError|ReferenceError" app.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bilder
+          path: vorschau/*
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Musikabfrage läuft unter Windows
+        run: node tests/vorschau/windows-musik.mjs

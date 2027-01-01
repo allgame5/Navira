@@ -32,7 +32,11 @@ const open = (path: string): Promise<Socket | null> =>
     socket.on('error', () => resolve(null))
   })
 
+/** Das Konto, das in Discord angemeldet ist. Discord nennt es jeder App, die sich verbindet. */
+export interface DiscordAccount { id: string; name: string; avatar: string | null }
+
 export interface DiscordConnection {
+  user: DiscordAccount | null
   setActivity(activity: Activity | null): void
   close(): void
 }
@@ -41,10 +45,12 @@ export interface DiscordConnection {
 export async function connectDiscord(appId: string, onClose: () => void, paths = discordPaths()): Promise<DiscordConnection | null> {
   for (const path of paths) {
     const socket = await open(path)
-    if (socket && (await handshake(socket, appId))) {
+    const user = socket && (await handshake(socket, appId))
+    if (socket && user !== false && user !== null) {
       socket.once('close', onClose)
       if (socket.destroyed) queueMicrotask(onClose)
       return {
+        user: user ?? null,
         setActivity: (activity) => {
           if (!socket.writable) return
           socket.write(encode(OP.frame, { cmd: 'SET_ACTIVITY', args: { pid: process.pid, activity }, nonce: randomUUID() }))
@@ -60,13 +66,20 @@ export async function connectDiscord(appId: string, onClose: () => void, paths =
   return null
 }
 
-/** Meldet die App an und beantwortet danach Pings. Ergibt false, wenn Discord ablehnt oder nicht antwortet. */
-function handshake(socket: Socket, appId: string): Promise<boolean> {
+function readUser(data: unknown): DiscordAccount | undefined {
+  const user = (data as { user?: Record<string, unknown> } | undefined)?.user
+  if (!user || !/^\d{5,25}$/.test(String(user.id))) return undefined
+  const avatar = /^(a_)?[0-9a-f]{32}$/.test(String(user.avatar)) ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=128` : null
+  return { id: String(user.id), name: String(user.global_name || user.username || 'Discord').slice(0, 40), avatar }
+}
+
+/** Meldet die App an und beantwortet danach Pings. Ergibt false, wenn Discord ablehnt oder nicht antwortet, sonst das Konto. */
+function handshake(socket: Socket, appId: string): Promise<DiscordAccount | undefined | false> {
   return new Promise((resolve) => {
-    const finish = (ok: boolean): void => {
+    const finish = (user: DiscordAccount | undefined | false): void => {
       clearTimeout(timer)
-      if (!ok) socket.destroy()
-      resolve(ok)
+      if (user === false) socket.destroy()
+      resolve(user)
     }
     const timer = setTimeout(() => finish(false), READY_TIMEOUT_MS)
     socket.once('close', () => finish(false))
@@ -79,10 +92,10 @@ function handshake(socket: Socket, appId: string): Promise<boolean> {
         const body = buffer.subarray(8, 8 + buffer.readUInt32LE(4)).toString()
         buffer = buffer.subarray(8 + buffer.readUInt32LE(4))
         try {
-          const message = JSON.parse(body) as { evt?: string }
+          const message = JSON.parse(body) as { evt?: string; data?: unknown }
           if (op === OP.ping) socket.write(encode(OP.pong, message))
           else if (op === OP.close) socket.destroy()
-          else if (message.evt === 'READY') finish(true)
+          else if (message.evt === 'READY') finish(readUser(message.data))
         } catch {
           socket.destroy()
         }

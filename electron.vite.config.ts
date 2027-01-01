@@ -9,7 +9,8 @@ const CSP = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
-  "img-src 'self' data: navira-img: https://textures.minecraft.net https://cdn.modrinth.com",
+  "img-src 'self' data: navira-img: https://textures.minecraft.net https://cdn.modrinth.com https://launchercontent.mojang.com https://cdn.discordapp.com",
+  "media-src 'self' data:",
   "connect-src 'self'",
   "object-src 'none'",
   "base-uri 'none'"

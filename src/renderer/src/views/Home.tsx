@@ -2,11 +2,47 @@ import { ArrowRight, Download, Play, Server, SlidersHorizontal, Square } from 'l
 import { useRef, type WheelEvent } from 'react'
 import { t } from '../../../shared/i18n.ts'
 import { LOADER_NAMES } from '../../../shared/types.ts'
+import { NowPlaying } from '../components/NowPlaying.tsx'
 import { ProgressCard } from '../components/ProgressCard.tsx'
+import { SkinStage } from '../components/SkinStage.tsx'
 import { Button } from '../components/ui.tsx'
+import { formatDate } from '../format.ts'
 import { imageUrl } from '../images.ts'
 import { api, homeProfiles, installOffer, launchProfile, openDialog, selectProfile, setView, useActiveProfile, useServer, useStore } from '../store.ts'
+import { play } from '../sounds.ts'
 import { usePageWheel } from '../wheel.ts'
+
+/** Die eigene Figur. Ein Klick öffnet die Garderobe. */
+function Figure() {
+  const { looks, worn, capes } = useStore((s) => s.wardrobe)
+  const account = useStore((s) => s.accounts.find((a) => a.active))
+  const look = looks.find((l) => l.id === worn)
+  const skin = look?.image ?? account?.skinUrl
+  if (!skin) return null
+  return (
+    <SkinStage
+      key={account?.uuid} skin={skin} slim={look?.slim ?? false} cape={capes.find((c) => c.active)?.image ?? null} emote={GREETING} zoom={1.02}
+      label={t('Garderobe öffnen')} onClick={() => { play('page'); setView('wardrobe') }}
+      className="animate-fade h-full w-[clamp(11rem,19vw,19rem)] shrink-0 cursor-pointer! drop-shadow-2xl max-[1060px]:hidden"
+    />
+  )
+}
+const GREETING = { name: 'wave' as const, at: 0 }
+
+/** Die neueste Meldung als kleine Karte */
+function Headline() {
+  const item = useStore((s) => s.news?.find((n) => n.source !== 'snapshot'))
+  if (!item) return null
+  return (
+    <button type="button" data-sound="page" onClick={() => setView('news')} className="glass animate-rise group w-full overflow-hidden rounded-2xl text-left transition hover:border-white/25">
+      {item.image && <img src={item.image} alt="" className="h-24 w-full object-cover transition duration-500 group-hover:brightness-110 [@media(max-height:720px)]:hidden" />}
+      <span className="block p-3.5">
+        <span className="flex items-center justify-between text-xs text-muted"><b className="text-accent-bright">News</b>{formatDate(Date.parse(item.date))}</span>
+        <span className="mt-1 line-clamp-2 block text-sm leading-snug font-bold">{item.title}</span>
+      </span>
+    </button>
+  )
+}
 
 /** Zeigt nur die neueste Instanz von Navira und die Favoriten. Alles andere steht unter „Instanzen“. */
 export function Home() {
@@ -33,7 +69,8 @@ export function Home() {
 
   return (
     <div className="flex h-full flex-col px-9 pb-9" onWheel={wheel}>
-      <section className="flex min-h-0 flex-1 flex-col justify-end pb-9">
+      <div className="flex min-h-0 flex-1 gap-5">
+      <section className="flex min-w-0 flex-1 flex-col justify-end pb-9">
         {active ? (
           <div key={active.id} className="animate-rise max-w-2xl">
             <p className="flex gap-2 text-sm font-semibold">
@@ -46,7 +83,7 @@ export function Home() {
               {status === 'running' ? (
                 <Button className="h-11 px-6!" onClick={() => api.stopGame(active.id)}><Square size={14} fill="currentColor" /> {t('Beenden')}</Button>
               ) : (
-                <Button variant="primary" className="h-11 px-7! text-[1rem]!" disabled={busy} onClick={() => launchProfile(active)}>
+                <Button variant="primary" data-sound="launch" className="h-11 px-7! text-[1rem]!" disabled={busy} onClick={() => launchProfile(active)}>
                   <Play size={16} fill="currentColor" /> {status === 'preparing' ? t('Startet …') : 'Launch'}
                 </Button>
               )}
@@ -91,6 +128,12 @@ export function Home() {
           </div>
         )}
       </section>
+      <Figure />
+      <aside className="flex w-72 shrink-0 flex-col justify-end gap-3 pb-9 max-[900px]:hidden">
+        <Headline />
+        <NowPlaying />
+      </aside>
+      </div>
 
       {progress && <ProgressCard progress={progress} className="animate-rise mb-4 w-full max-w-md" />}
 

@@ -127,6 +127,13 @@
 @keyframes leave-down { to { transform: translateY(75%); opacity: 0; } }
 @keyframes enter-down { from { transform: translateY(-60%); opacity: 0; } }
 
+/* Welle um die Figur, wenn ein Outfit angezogen ist */
+.wear-ring { animation: wear 0.9s cubic-bezier(0.15, 0.7, 0.3, 1) both; }
+@keyframes wear {
+  from { transform: translate(-50%, -50%) scale(0.3); opacity: 1; box-shadow: 0 0 60px 10px var(--color-accent); }
+  to { transform: translate(-50%, -50%) scale(3.2); opacity: 0; box-shadow: 0 0 20px 0 var(--color-accent); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }

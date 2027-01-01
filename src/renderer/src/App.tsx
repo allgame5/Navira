@@ -14,8 +14,10 @@ import { Instances } from './views/Instances.tsx'
 import { Home } from './views/Home.tsx'
 import { Login } from './views/Login.tsx'
 import { SettingsView } from './views/Settings.tsx'
+import { News } from './views/News.tsx'
 import { Setup } from './views/Setup.tsx'
 import { Stats } from './views/Stats.tsx'
+import { Wardrobe } from './views/Wardrobe.tsx'
 import { Versions } from './views/Versions.tsx'
 
 /** Blendet beim Profilwechsel das neue Bild weich über das alte. */
@@ -38,7 +40,7 @@ function Backdrop({ src, dimmed }: { src: string; dimmed: boolean }) {
   )
 }
 
-const VIEWS = { home: Home, instances: Instances, versions: Versions, browse: Browse, stats: Stats, settings: SettingsView }
+const VIEWS = { home: Home, instances: Instances, versions: Versions, browse: Browse, stats: Stats, wardrobe: Wardrobe, news: News, settings: SettingsView }
 
 export function App() {
   const ready = useStore((s) => s.ready)

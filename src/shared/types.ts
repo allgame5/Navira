@@ -128,6 +128,12 @@ export interface Settings {
   lastSeenRelease: string | null
   /** Die Einrichtungshilfe nach der Installation ist erledigt. */
   setupDone: boolean
+  /** Zeigt Musik und Videos, die gerade auf dem PC laufen. */
+  nowPlaying: boolean
+  /** Klänge beim Klicken */
+  uiSounds: boolean
+  /** Verknüpftes Discord-Konto */
+  discordUser: { id: string; name: string; avatar: string | null } | null
 }
 
 export interface Account {
@@ -386,6 +392,61 @@ export interface SocialsState {
   chats: Record<string, SocialsChat>
 }
 
+/** Ein Outfit in der Garderobe: Skin, Armbreite und Cape */
+export interface Look {
+  id: string
+  name: string
+  /** Schmale Arme */
+  slim: boolean
+  /** Kennung des Capes, null = ohne */
+  cape: string | null
+  /** Skin als Data-URL */
+  image: string
+}
+
+export type LookPatch = Partial<Pick<Look, 'name' | 'slim' | 'cape'>>
+
+export interface Cape {
+  id: string
+  name: string
+  image: string
+  active: boolean
+}
+
+export interface WardrobeState {
+  looks: Look[]
+  /** Outfit, das gerade angezogen ist */
+  worn: string | null
+  /** Capes des angemeldeten Kontos */
+  capes: Cape[]
+}
+
+/** Was gerade auf dem PC läuft. position gilt für den Zeitpunkt at. */
+export interface Media {
+  title: string
+  artist: string
+  app: string
+  playing: boolean
+  position: number
+  duration: number
+  cover: string | null
+  at: number
+}
+
+export const MEDIA_COMMANDS = ['toggle', 'next', 'previous'] as const
+export type MediaCommand = (typeof MEDIA_COMMANDS)[number]
+
+export interface NewsItem {
+  id: string
+  source: 'navira' | 'minecraft' | 'snapshot'
+  label: string
+  title: string
+  text: string
+  date: string
+  image: string | null
+  url: string | null
+}
+
 export interface SystemInfo {
   totalRamMb: number
   dataDir: string
@@ -500,6 +561,26 @@ export interface Api {
   getTheme(): Promise<Theme>
   setTheme(theme: Theme): Promise<void>
 
+  getWardrobe(): Promise<WardrobeState>
+  /** Holt Skin und Capes des Kontos von Mojang. */
+  refreshWardrobe(): Promise<WardrobeState>
+  addLook(name: string, skin: Uint8Array): Promise<WardrobeState>
+  /** Fragt nach einer PNG-Datei. null = abgebrochen */
+  pickLook(): Promise<WardrobeState | null>
+  addLookOf(player: string): Promise<WardrobeState>
+  updateLook(id: string, patch: LookPatch): Promise<WardrobeState>
+  duplicateLook(id: string): Promise<WardrobeState>
+  deleteLook(id: string): Promise<WardrobeState>
+  wearLook(id: string): Promise<WardrobeState>
+
+  getMedia(): Promise<Media | null>
+  controlMedia(command: MediaCommand): Promise<void>
+
+  listNews(refresh?: boolean): Promise<NewsItem[]>
+
+  linkDiscord(): Promise<Settings>
+  unlinkDiscord(): Promise<Settings>
+
   getUpdateState(): Promise<UpdateState>
   checkForUpdate(): Promise<UpdateState>
   installUpdate(): Promise<void>
@@ -528,6 +609,8 @@ export const API_METHODS = [
   'getSocials', 'socialsEnable', 'socialsReconnect', 'socialsHistory', 'socialsRead', 'socialsTyping', 'socialsSend',
   'socialsImage', 'socialsSkin', 'socialsTrust', 'socialsCode', 'socialsAdd', 'socialsAccept', 'socialsRemove',
   'getSync', 'syncOn', 'syncJoin', 'syncCode', 'syncOff', 'syncReset', 'syncErase', 'openSharedFolder', 'getTheme', 'setTheme',
+  'getWardrobe', 'refreshWardrobe', 'addLook', 'pickLook', 'addLookOf', 'updateLook', 'duplicateLook', 'deleteLook', 'wearLook',
+  'getMedia', 'controlMedia', 'listNews', 'linkDiscord', 'unlinkDiscord',
   'getUpdateState', 'checkForUpdate', 'installUpdate', 'cancelUpdate',
   'rendererReady', 'openExternal', 'windowMinimize', 'windowToggleMaximize', 'windowClose'
 ] as const satisfies readonly (keyof Api)[]
@@ -551,10 +634,12 @@ export interface Events {
   sync: SyncInfo
   settings: Settings
   theme: Theme
+  wardrobe: WardrobeState
+  media: Media | null
 }
 
 export const EVENT_NAMES = [
-  'progress', 'gameState', 'logs', 'notice', 'accounts', 'profiles', 'navira', 'maximized', 'update', 'boot', 'loginPhase', 'socials', 'sync', 'settings', 'theme'
+  'progress', 'gameState', 'logs', 'notice', 'accounts', 'profiles', 'navira', 'maximized', 'update', 'boot', 'loginPhase', 'socials', 'sync', 'settings', 'theme', 'wardrobe', 'media'
 ] as const satisfies readonly (keyof Events)[]
 
 export interface Bridge {

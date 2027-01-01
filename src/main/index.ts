@@ -12,6 +12,7 @@ import { registerIpc } from './ipc.ts'
 import { refreshExpiring, setAccountListener } from './services/accounts.ts'
 import { syncDiscord } from './services/discord.ts'
 import { getGameStates, initGame, runningCount } from './services/game.ts'
+import { initMedia, stopMedia, syncMedia } from './services/media/index.ts'
 import { latestRelease } from './services/manifest.ts'
 import { listNavira } from './services/navira/index.ts'
 import { listProfiles } from './services/profiles.ts'
@@ -19,6 +20,7 @@ import { getSettings, updateSettings } from './services/settings.ts'
 import { initSocials, syncSocials } from './services/socials.ts'
 import { initSync, startSync } from './services/sync.ts'
 import { checkForUpdate, initUpdater } from './services/updater.ts'
+import { setWardrobeListener } from './services/wardrobe.ts'
 import { createMainWindow, fadeIn, isTrusted, loadMain, openSplash } from './windows.ts'
 import { setLanguage, t } from '../shared/i18n.ts'
 
@@ -54,6 +56,7 @@ function createMain(): BrowserWindow {
   const main = createMainWindow()
   main.on('maximize', () => emit('maximized', true))
   main.on('unmaximize', () => emit('maximized', false))
+  for (const change of ['show', 'hide', 'minimize', 'restore'] as const) main.on(change as 'show', () => syncMedia())
   main.on('close', (e) => {
     // Solange Minecraft läuft, im Hintergrund bleiben, damit Spielzeit und Logs vollständig sind.
     if (runningCount() > 0) {
@@ -109,12 +112,16 @@ function connectServices(rendererReady: () => void): void {
     notice: notify,
     playing: () => runningCount() > 0
   })
+  setWardrobeListener((w) => emit('wardrobe', w))
+  // Ohne sichtbares Fenster und ohne laufendes Spiel sieht niemand die Anzeige.
+  initMedia((m) => emit('media', m), () => runningCount() > 0 || (win !== null && !win.isDestroyed() && win.isVisible() && !win.isMinimized()))
   initUpdater((s) => emit('update', s), () => getGameStates().length > 0)
   initGame({
     progress: (p) => emit('progress', p),
     state: (s) => {
       emit('gameState', s)
       syncDiscord()
+      syncMedia()
       if (s.status === 'idle' && runningCount() === 0 && visible && win && !win.isVisible()) app.quit()
     },
     notice: notify,
@@ -177,6 +184,7 @@ try {
       win.show()
       win.focus()
     })
+    app.on('will-quit', () => stopMedia())
     app.on('window-all-closed', () => {
       // Zwischen Ladescreen und Hauptfenster ist kurz kein Fenster sichtbar, aber die App läuft weiter.
       if (visible) app.quit()

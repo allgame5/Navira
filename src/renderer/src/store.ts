@@ -1,13 +1,13 @@
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
 import type {
-  Account, GameState, SocialsState, LogLine, LoginPhase, McVersion, NaviraOffer, Notice, Profile, Progress, Settings, SyncInfo, SystemInfo, UpdateState
+  Account, GameState, SocialsState, LogLine, LoginPhase, McVersion, Media, NaviraOffer, NewsItem, Notice, Profile, Progress, Settings, SyncInfo, SystemInfo, UpdateState, WardrobeState
 } from '../../shared/types.ts'
 import { THEMES, type Theme } from '../../shared/brand.ts'
 import { setLanguage, t } from '../../shared/i18n.ts'
 import { serverFor } from '../../shared/server.ts'
 
-export type View = 'home' | 'instances' | 'versions' | 'browse' | 'stats' | 'settings'
+export type View = 'home' | 'instances' | 'versions' | 'browse' | 'stats' | 'wardrobe' | 'news' | 'settings'
 export type Dialog = { type: 'profile'; profile: Profile | null; mcVersion?: string } | { type: 'login' } | { type: 'import' } | { type: 'server'; profile: Profile } | null
 
 const MAX_LOGS = 5000
@@ -44,6 +44,10 @@ interface State {
   socials: SocialsState | null
   sync: SyncInfo | null
   theme: Theme
+  wardrobe: WardrobeState
+  media: Media | null
+  /** null = noch nicht geladen */
+  news: NewsItem[] | null
   socialsOpen: boolean
   /** Freund, dessen Verlauf offen ist */
   socialsFriend: string | null
@@ -76,6 +80,9 @@ export const useStore = create<State>(() => ({
   socials: null,
   sync: null,
   theme: 'winter',
+  wardrobe: { looks: [], worn: null, capes: [] },
+  media: null,
+  news: null,
   socialsOpen: false,
   socialsFriend: null
 }))
@@ -145,6 +152,8 @@ export const loadOffers = async (refresh = false): Promise<void> => {
   const offers = await api.listNavira(refresh).catch(() => null)
   if (offers) set({ offers })
 }
+
+export const loadNews = async (refresh = false): Promise<void> => set({ news: await api.listNews(refresh) })
 
 export const installOffer = (offer: NaviraOffer): Promise<boolean> =>
   attempt(t('{0} nicht installiert', offer.name), async () => selectProfile((await api.installNavira(offer.id)).id))
@@ -241,19 +250,22 @@ export async function init(): Promise<void> {
     set({ settings })
   })
   on('theme', applyTheme)
+  on('wardrobe', (wardrobe) => set({ wardrobe }))
+  on('media', (media) => set({ media }))
   on('maximized', (maximized) => set({ maximized }))
 
   await attempt(t('Launcher konnte nicht vollständig laden'), async () => {
-    const [profiles, settings, system, accounts, games, logs, update, socials, sync, theme] = await Promise.all([
-      api.listProfiles(), api.getSettings(), api.getSystemInfo(), api.listAccounts(), api.getGameStates(), api.getLogs(), api.getUpdateState(), api.getSocials(), api.getSync(), api.getTheme()
+    const [profiles, settings, system, accounts, games, logs, update, socials, sync, theme, wardrobe, media] = await Promise.all([
+      api.listProfiles(), api.getSettings(), api.getSystemInfo(), api.listAccounts(), api.getGameStates(), api.getLogs(), api.getUpdateState(), api.getSocials(), api.getSync(), api.getTheme(), api.getWardrobe(), api.getMedia()
     ])
     applyLanguage(settings)
     applyTheme(theme)
     // Während des Ladens können schon Zeilen per Ereignis angekommen sein.
     const known = new Set(logs.map((l) => l.id))
-    set((s) => ({ profiles, settings, system, accounts, update, socials, sync, logs: [...logs, ...s.logs.filter((l) => !known.has(l.id))], games: Object.fromEntries(games.map((g) => [g.key, g])) }))
+    set((s) => ({ profiles, settings, system, accounts, update, socials, sync, wardrobe, media, logs: [...logs, ...s.logs.filter((l) => !known.has(l.id))], games: Object.fromEntries(games.map((g) => [g.key, g])) }))
   })
   set({ ready: true })
   void api.rendererReady()
-  await Promise.all([loadVersions(), loadOffers()])
+  // Ohne Internet bleiben die News leer, das ist beim Start kein Fehler.
+  await Promise.all([loadVersions(), loadOffers(), loadNews().catch(() => {})])
 }

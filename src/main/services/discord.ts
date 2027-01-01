@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+import { rmSync } from 'node:fs'
 import { APP_NAME } from '../../shared/brand.ts'
 import { connectDiscord, type DiscordConnection } from '../core/discord-ipc.ts'
 import { launcherLog } from '../core/log.ts'
@@ -5,7 +7,9 @@ import { buildActivity, type Activity } from '../core/presence.ts'
 import { DISCORD_APP_ID, DISCORD_LARGE_IMAGE } from './discord-config.ts'
 import { currentPlay } from './game.ts'
 import { listProfiles } from './profiles.ts'
-import { getSettings } from './settings.ts'
+import { replaceFile, sharedDir } from '../naviracore/shared-folder.ts'
+import type { Settings } from '../../shared/types.ts'
+import { getSettings, updateSettings } from './settings.ts'
 import { t } from '../../shared/i18n.ts'
 
 const RETRY_MS = 20_000
@@ -53,10 +57,32 @@ async function connect(): Promise<void> {
   if (!getSettings().discordPresence) return next?.close()
   if (!next) return scheduleRetry()
   connection = next
+  // Name und Bild können sich in Discord geändert haben.
+  if (next.user && next.user.id === getSettings().discordUser?.id) remember(next.user)
   sent = ''
   launcherLog('INFO', t('Mit Discord verbunden'))
   push()
 }
+
+/** Steht auch im gemeinsamen Ordner, damit die Mods es im Spiel zeigen können. */
+function remember(discordUser: Settings['discordUser']): Settings {
+  const file = join(sharedDir(), 'discord.json')
+  if (discordUser) replaceFile(file, JSON.stringify(discordUser))
+  else rmSync(file, { force: true })
+  return updateSettings({ discordUser })
+}
+
+/** Verknüpft das Konto, das in Discord auf diesem PC angemeldet ist. */
+export async function linkDiscord(): Promise<Settings> {
+  if (connection?.user) return remember(connection.user)
+  const probe = await connectDiscord(DISCORD_APP_ID, () => {})
+  const user = probe?.user
+  probe?.close()
+  if (!user) throw new Error(t('Discord läuft nicht oder du bist dort nicht angemeldet. Öffne Discord auf diesem PC und versuche es noch einmal.'))
+  return remember(user)
+}
+
+export const unlinkDiscord = (): Settings => remember(null)
 
 /** Discord ist nicht da oder wurde beendet: später still erneut versuchen. */
 function scheduleRetry(): void {

@@ -142,7 +142,25 @@ export function SettingsView() {
             <Section title="NaviraSocials">
               <Toggle label={t('NaviraSocials im Launcher')} hint={t('Nachrichten deiner Freunde lesen und beantworten. Solange der Launcher offen ist, bist du für sie online.')} checked={settings.socials} onChange={(socials) => saveSettings({ socials })} />
             </Section>
+            <Section title={t('Ton und Musik')}>
+              <Toggle label={t('Klänge')} hint={t('Beim Klicken und Umschalten.')} checked={settings.uiSounds} onChange={(uiSounds) => saveSettings({ uiSounds })} />
+              <Toggle label={t('Läuft gerade')} hint={t('Zeigt Spotify, Browser und andere Player auf der Startseite und mit Navira Menus im Spiel. Nichts davon verlässt deinen PC.')} checked={settings.nowPlaying} onChange={(nowPlaying) => saveSettings({ nowPlaying })} />
+            </Section>
             <Section title={t('Discord')}>
+              {settings.discordUser ? (
+                <div className="flex items-center gap-3">
+                  {settings.discordUser.avatar
+                    ? <img src={settings.discordUser.avatar} alt="" className="size-10 rounded-full" />
+                    : <span className="grid size-10 place-items-center rounded-full bg-[#5865f2] font-bold text-white">{settings.discordUser.name[0]}</span>}
+                  <p className="min-w-0 flex-1 truncate text-sm font-semibold">{settings.discordUser.name}<span className="block text-xs font-normal text-muted">{t('Verbunden')}</span></p>
+                  <Button onClick={() => attempt(t('Discord nicht getrennt'), async () => useStore.setState({ settings: await api.unlinkDiscord() }))}>{t('Trennen')}</Button>
+                </div>
+              ) : (
+                <div>
+                  <Button className="bg-[#5865f2]! text-white hover:bg-[#6b77f5]!" onClick={() => attempt(t('Discord nicht verbunden'), async () => useStore.setState({ settings: await api.linkDiscord() }))}>{t('Mit Discord verbinden')}</Button>
+                  <p className="mt-2 text-xs leading-relaxed text-muted">{t('Nimmt das Konto, das in Discord auf diesem PC angemeldet ist. Ohne Passwort und ohne Zugriff auf deine Nachrichten.')}</p>
+                </div>
+              )}
               <Toggle label={t('Discord Rich Presence')} hint={t('Zeigt in deinem Discord-Status, was du gerade spielst.')} checked={settings.discordPresence} onChange={(discordPresence) => saveSettings({ discordPresence })} />
             </Section>
           </div>

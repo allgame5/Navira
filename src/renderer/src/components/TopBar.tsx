@@ -12,8 +12,10 @@ import { t } from '../../../shared/i18n.ts'
 const TABS: { view: View; label: string }[] = [
   { view: 'home', label: 'Home' },
   { view: 'instances', label: 'Instanzen' },
+  { view: 'wardrobe', label: 'Garderobe' },
   { view: 'versions', label: 'Versions' },
   { view: 'browse', label: 'Browse' },
+  { view: 'news', label: 'News' },
   { view: 'stats', label: 'Stats' }
 ]
 
@@ -146,16 +148,17 @@ export function TopBar() {
     <header className="drag relative z-30 flex h-18 shrink-0 items-center pr-5 pl-9">
       <div className="flex items-center gap-2.5">
         <Logo />
-        <span className="text-lg font-bold tracking-tight">{APP_NAME}</span>
+        <span className="text-lg font-bold tracking-tight max-[1180px]:hidden">{APP_NAME}</span>
       </div>
-      <nav className="no-drag ml-[clamp(1rem,3vw,3.5rem)] flex gap-1">
+      <nav className="no-drag ml-[clamp(0.75rem,2.4vw,3rem)] flex gap-0.5">
         {TABS.map((tab) => (
           <button
             key={tab.view}
             type="button"
             aria-current={view === tab.view ? 'page' : undefined}
             onClick={() => setView(tab.view)}
-            className={`relative px-3 py-2 text-[15px] font-semibold transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent-bright after:transition-transform after:duration-300 ${view === tab.view ? 'text-ink' : 'text-muted after:scale-x-0 hover:text-ink'}`}
+            data-sound="page"
+            className={`relative px-2.5 py-2 text-[15px] font-semibold transition-colors after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent-bright after:transition-transform after:duration-300 ${view === tab.view ? 'text-ink' : 'text-muted after:scale-x-0 hover:text-ink'}`}
           >
             {t(tab.label)}
           </button>

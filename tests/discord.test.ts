@@ -46,7 +46,7 @@ test('Discord-Verbindung: Anmeldung in Teilstücken, Status, Ping und plötzlich
   const server = createServer((c) => {
     peer = c.on('error', () => {})
     c.once('data', () => {
-      const ready = frame(1, { cmd: 'DISPATCH', evt: 'READY' })
+      const ready = frame(1, { cmd: 'DISPATCH', evt: 'READY', data: { user: { id: '123456789012345678', username: 'synx', global_name: 'Synx', avatar: 'a'.repeat(32) } } })
       c.write(ready.subarray(0, 5))
       setTimeout(() => c.write(ready.subarray(5)), 30)
     })
@@ -57,6 +57,7 @@ test('Discord-Verbindung: Anmeldung in Teilstücken, Status, Ping und plötzlich
   const ended = new Promise<void>((r) => (closed = r))
   const connection = await connectDiscord('app-id', closed, [`${path}-fehlt`, path])
   assert.ok(connection)
+  assert.deepEqual(connection.user, { id: '123456789012345678', name: 'Synx', avatar: `https://cdn.discordapp.com/avatars/123456789012345678/${'a'.repeat(32)}.png?size=128` })
   connection.setActivity(buildActivity(play, null, '', 'N'))
   peer!.write(frame(3, 'ping-id'))
   await new Promise((r) => setTimeout(r, 100))

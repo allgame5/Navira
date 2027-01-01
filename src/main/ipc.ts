@@ -12,18 +12,21 @@ import { MS_CLIENT_ID } from './services/auth-config.ts'
 import * as content from './services/content.ts'
 import * as info from './services/content-info.ts'
 import * as crashes from './services/crashes.ts'
-import { syncDiscord } from './services/discord.ts'
+import { linkDiscord, syncDiscord, unlinkDiscord } from './services/discord.ts'
 import * as game from './services/game.ts'
 import * as imports from './services/import/index.ts'
 import * as java from './services/java.ts'
 import { listLoaderVersions } from './services/loaders.ts'
+import { controlMedia, getMedia, syncMedia } from './services/media/index.ts'
 import * as manifest from './services/manifest.ts'
+import { listNews } from './services/news.ts'
 import { listNavira } from './services/navira/index.ts'
 import * as profiles from './services/profiles.ts'
 import * as settings from './services/settings.ts'
 import * as socials from './services/socials.ts'
 import * as sync from './services/sync.ts'
 import * as updater from './services/updater.ts'
+import * as wardrobe from './services/wardrobe.ts'
 import { t } from '../shared/i18n.ts'
 
 interface Context {
@@ -56,6 +59,7 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
     updateSettings: async (patch) => {
       const next = settings.updateSettings(patch)
       syncDiscord()
+      syncMedia()
       if (patch.socials !== undefined) socials.syncSocials()
       sync.pokeSync()
       return next
@@ -221,6 +225,25 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
 
     getTheme: async () => sync.getTheme(),
     setTheme: async (theme) => sync.setTheme(theme),
+
+    getWardrobe: async () => wardrobe.getWardrobe(),
+    refreshWardrobe: () => wardrobe.refreshWardrobe(),
+    addLook: async (name, skin) => wardrobe.addLook(name, skin),
+    pickLook: async () => {
+      const file = await pick({ title: t('Skin wählen'), properties: ['openFile'], filters: [{ name: t('Skin als PNG'), extensions: ['png'] }] })
+      return file ? wardrobe.addLookFile(file, basename(file, extname(file))) : null
+    },
+    addLookOf: (player) => wardrobe.addLookOf(player),
+    updateLook: async (id, patch) => wardrobe.updateLook(id, patch),
+    duplicateLook: async (id) => wardrobe.duplicateLook(id),
+    deleteLook: async (id) => wardrobe.deleteLook(id),
+    wearLook: (id) => wardrobe.wearLook(id),
+
+    getMedia: async () => getMedia(),
+    controlMedia: (command) => controlMedia(command),
+    listNews: (refresh) => listNews(refresh),
+    linkDiscord: () => linkDiscord(),
+    unlinkDiscord: async () => unlinkDiscord(),
 
     getUpdateState: async () => updater.getUpdateState(),
     checkForUpdate: () => updater.checkForUpdate(),

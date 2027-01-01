@@ -29,7 +29,10 @@ const defaults = (): Settings => ({
   lastServer: '',
   activeProfileId: null,
   lastSeenRelease: null,
-  setupDone: false
+  setupDone: false,
+  nowPlaying: true,
+  uiSounds: true,
+  discordUser: null
 })
 
 const store = new JsonStore<Settings>('settings.json', defaults)

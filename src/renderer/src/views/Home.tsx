@@ -1,4 +1,4 @@
-import { ArrowRight, Download, Play, Server, SlidersHorizontal, Square } from 'lucide-react'
+import { ArrowRight, Download, Play, Server, Shirt, SlidersHorizontal, Square } from 'lucide-react'
 import { useRef, type WheelEvent } from 'react'
 import { t } from '../../../shared/i18n.ts'
 import { LOADER_NAMES } from '../../../shared/types.ts'
@@ -20,11 +20,16 @@ function Figure() {
   const skin = look?.image ?? account?.skinUrl
   if (!skin) return null
   return (
+    <div className="group/figure animate-fade relative h-full -mx-10 w-[clamp(17rem,27vw,26rem)] shrink-0 max-[1060px]:hidden">
     <SkinStage
-      key={account?.uuid} skin={skin} slim={look?.slim ?? false} cape={capes.find((c) => c.active)?.image ?? null} emote={GREETING} zoom={0.98}
+      lively key={account?.uuid} skin={skin} slim={look?.slim ?? false} cape={capes.find((c) => c.active)?.image ?? null} emote={GREETING} zoom={0.98}
       label={t('Garderobe öffnen')} onClick={() => { play('page'); setView('wardrobe') }}
-      className="animate-fade h-full -mx-10 w-[clamp(17rem,27vw,26rem)] shrink-0 cursor-pointer! drop-shadow-2xl max-[1060px]:hidden"
+      className="size-full cursor-pointer!"
     />
+      <span className="glass pointer-events-none absolute bottom-2 left-1/2 flex -translate-x-1/2 translate-y-1 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap opacity-0 transition duration-200 group-hover/figure:translate-y-0 group-hover/figure:opacity-100 group-has-[:focus-visible]/figure:opacity-100">
+        <Shirt size={13} /> {t('Garderobe öffnen')}
+      </span>
+    </div>
   )
 }
 const GREETING = { name: 'wave' as const, at: 0 }

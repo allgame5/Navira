@@ -429,11 +429,13 @@ export interface Media {
   playing: boolean
   position: number
   duration: number
+  /** Der Player lässt sich an eine andere Stelle setzen. */
+  seek: boolean
   cover: string | null
   at: number
 }
 
-export const MEDIA_COMMANDS = ['toggle', 'next', 'previous'] as const
+export const MEDIA_COMMANDS = ['toggle', 'next', 'previous', 'seek'] as const
 export type MediaCommand = (typeof MEDIA_COMMANDS)[number]
 
 export interface NewsItem {
@@ -574,7 +576,8 @@ export interface Api {
   wearLook(id: string): Promise<WardrobeState>
 
   getMedia(): Promise<Media | null>
-  controlMedia(command: MediaCommand): Promise<void>
+  /** position in Sekunden, nur für seek */
+  controlMedia(command: MediaCommand, position?: number): Promise<void>
 
   listNews(refresh?: boolean): Promise<NewsItem[]>
 

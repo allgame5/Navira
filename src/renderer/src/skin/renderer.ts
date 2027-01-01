@@ -1,25 +1,37 @@
 import { boxes, buildMesh, CAPE, JOINTS, LIMBS } from './model.ts'
-import { emoteLength, emptyPose, follow, poseFor, type Emote, type Pose } from './poses.ts'
+import { emoteLength, emptyPose, follow, poseFor, type Emote, type Motion, type Pose } from './poses.ts'
 
 const VERTEX = `
 attribute vec3 position; attribute vec3 normal; attribute vec2 uv; attribute float limb;
 uniform mat4 view; uniform mat4 limbs[7];
-varying vec2 texture; varying float light;
+varying vec2 texture; varying float light; varying float edge;
 void main() {
   mat4 m = limbs[int(limb + 0.5)];
-  gl_Position = view * m * vec4(position, 1.0);
+  vec4 place = m * vec4(position, 1.0);
+  gl_Position = view * place;
   vec3 n = normalize((m * vec4(normal, 0.0)).xyz);
-  light = 0.66 + 0.30 * max(0.0, dot(n, normalize(vec3(-0.35, 0.55, 0.9)))) + 0.10 * max(0.0, n.y);
+  light = 0.58 + 0.42 * max(0.0, dot(n, normalize(vec3(-0.45, 0.5, 0.85)))) + 0.12 * max(0.0, n.y);
+  // Nach unten etwas dunkler, so steht die Figur im Raum.
+  light *= 0.84 + 0.18 * clamp(place.y / 30.0, 0.0, 1.0);
+  // Licht von hinten rechts in der Farbe des Designs
+  edge = max(0.0, dot(n, normalize(vec3(0.9, 0.3, -0.25))));
   texture = uv;
 }`
 const FRAGMENT = `
 precision mediump float;
-uniform sampler2D skin; varying vec2 texture; varying float light;
+uniform sampler2D skin; uniform vec3 glow; varying vec2 texture; varying float light; varying float edge;
 void main() {
   vec4 c = texture2D(skin, texture);
   if (c.a < 0.1) discard;
-  gl_FragColor = vec4(c.rgb * light, 1.0);
+  gl_FragColor = vec4(c.rgb * light + glow * edge * (0.18 + 0.5 * c.rgb), 1.0);
 }`
+const SHADOW_VERTEX = `
+attribute vec2 spot; uniform mat4 view; uniform vec2 size; varying vec2 at;
+void main() { at = spot; gl_Position = view * vec4(spot.x * size.x, -0.05, spot.y * size.y, 1.0); }`
+const SHADOW_FRAGMENT = `
+precision mediump float;
+varying vec2 at; uniform float strength;
+void main() { float d = max(0.0, 1.0 - length(at)); gl_FragColor = vec4(0.0, 0.0, 0.0, d * d * strength); }`
 
 type Matrix = Float32Array<ArrayBuffer>
 const multiply = (a: Matrix, b: Matrix): Matrix => {
@@ -74,6 +86,8 @@ export class SkinRenderer {
   readonly canvas: HTMLCanvasElement
   readonly #gl: WebGLRenderingContext
   readonly #program: WebGLProgram
+  readonly #shadowProgram: WebGLProgram
+  readonly #shadow: WebGLBuffer
   readonly #body: WebGLBuffer
   readonly #cape: WebGLBuffer
   readonly #skinTexture: WebGLTexture
@@ -82,7 +96,7 @@ export class SkinRenderer {
   #capeCount = 0
   #ready = false
   #pose: Pose = emptyPose()
-  #emote: Emote = 'idle'
+  #emote: Motion = 'idle'
   #emoteStart = 0
   #clock = 0
   #request = 0
@@ -92,14 +106,31 @@ export class SkinRenderer {
   spin = 0
   /** Wohin der Kopf schaut, je -1 bis 1 */
   look = { x: 0, y: 0 }
+  /** Farbe des Lichts von hinten, je 0 bis 1 */
+  glow: [number, number, number] = [0, 0, 0]
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
     const gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: false, preserveDrawingBuffer: true })
     if (!gl) throw new Error('WebGL')
     this.#gl = gl
-    const program = (this.#program = gl.createProgram()!)
-    for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
+    this.#program = this.#link(VERTEX, FRAGMENT)
+    this.#shadowProgram = this.#link(SHADOW_VERTEX, SHADOW_FRAGMENT)
+    gl.enable(gl.DEPTH_TEST)
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    this.#shadow = gl.createBuffer()!
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.#shadow)
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
+    this.#body = gl.createBuffer()!
+    this.#cape = gl.createBuffer()!
+    this.#skinTexture = gl.createTexture()!
+    this.#capeTexture = gl.createTexture()!
+  }
+
+  #link(vertex: string, fragment: string): WebGLProgram {
+    const gl = this.#gl
+    const program = gl.createProgram()!
+    for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
       const shader = gl.createShader(type)!
       gl.shaderSource(shader, source)
       gl.compileShader(shader)
@@ -107,12 +138,7 @@ export class SkinRenderer {
     }
     gl.linkProgram(program)
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'WebGL')
-    gl.useProgram(program)
-    gl.enable(gl.DEPTH_TEST)
-    this.#body = gl.createBuffer()!
-    this.#cape = gl.createBuffer()!
-    this.#skinTexture = gl.createTexture()!
-    this.#capeTexture = gl.createTexture()!
+    return program
   }
 
   /** Lädt Skin und Cape. Wird inzwischen etwas anderes verlangt, gewinnt das Spätere. */
@@ -120,8 +146,10 @@ export class SkinRenderer {
     const request = ++this.#request
     const [image, capeImage] = await Promise.all([loadImage(skin), cape ? loadImage(cape).catch(() => null) : null])
     if (request !== this.#request) return
-    this.#upload(this.#skinTexture, modernSkin(image))
-    this.#count = this.#mesh(this.#body, buildMesh(boxes(slim), 64, 64))
+    const picture = modernSkin(image)
+    const pixels = picture.getContext('2d')!.getImageData(0, 0, 64, 64).data
+    this.#upload(this.#skinTexture, picture)
+    this.#count = this.#mesh(this.#body, buildMesh(boxes(slim), 64, 64, (x, y) => pixels[(y * 64 + x) * 4 + 3]! > 25))
     this.#capeCount = 0
     if (capeImage) {
       this.#upload(this.#capeTexture, capeImage)
@@ -130,12 +158,12 @@ export class SkinRenderer {
     this.#ready = true
   }
 
-  play(emote: Emote): void {
+  play(emote: Motion): void {
     this.#emote = emote
     this.#emoteStart = this.#clock
   }
 
-  get emote(): Emote {
+  get emote(): Motion {
     return this.#emote
   }
 
@@ -155,7 +183,8 @@ export class SkinRenderer {
         time = 0
       }
       const target = poseFor(this.#emote, time, this.#clock)
-      target.limbs.head[0] += this.look.y * 0.45
+      // Nicht zu weit nach unten, sonst verdeckt der Kopf das Gesicht.
+      target.limbs.head[0] += this.look.y * (this.look.y > 0 ? 0.24 : 0.4)
       target.limbs.head[1] += Math.max(-1, Math.min(1, this.look.x * 0.8 - Math.sin(this.yaw) * 0.5))
       follow(this.#pose, target, seconds)
       this.yaw += this.spin * seconds
@@ -197,9 +226,12 @@ export class SkinRenderer {
       (focal * height) / width, 0, 0, 0, 0, focal, 0, 0,
       0, 0, (far + near) / (near - far), (2 * far * near) / (near - far), 0, 0, -1, 0
     )
-    gl.uniformMatrix4fv(gl.getUniformLocation(this.#program, 'view'), false, all(lens, move(0, 0, -distance), turnX(this.pitch), move(0, -center, 0)))
-
+    const view = all(lens, move(0, 0, -distance), turnX(this.pitch), move(0, -center, 0))
     const { limbs, lift, yaw, lean } = this.#pose
+    this.#drawShadow(view, lift)
+    gl.useProgram(this.#program)
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.#program, 'view'), false, view)
+    gl.uniform3fv(gl.getUniformLocation(this.#program, 'glow'), this.glow)
     const whole = all(move(0, lift, 0), turnY(this.yaw + yaw), turnX(lean))
     const placed = (limb: (typeof LIMBS)[number]): Matrix => {
       const [x, y, z] = JOINTS[limb]
@@ -207,8 +239,8 @@ export class SkinRenderer {
       return all(move(x, y, z), turnZ(rz), turnY(ry), turnX(rx))
     }
     // Beim Verbeugen kippt der Oberkörper um die Hüfte und nimmt Kopf, Arme und Cape mit.
-    const [bend, , sway] = limbs.body
-    const torso = all(move(0, 12, 0), turnZ(sway), turnX(bend), move(0, -12, 0))
+    const [bend, twist, sway] = limbs.body
+    const torso = all(move(0, 12, 0), turnZ(sway), turnY(twist), turnX(bend), move(0, -12, 0))
     const out = new Float32Array(16 * LIMBS.length)
     LIMBS.forEach((limb, i) => {
       const local = limb === 'body' ? move(0, 24, 0) : placed(limb)
@@ -217,6 +249,26 @@ export class SkinRenderer {
     gl.uniformMatrix4fv(gl.getUniformLocation(this.#program, 'limbs'), false, out)
     this.#paint(this.#body, this.#skinTexture, this.#count)
     if (this.#capeCount) this.#paint(this.#cape, this.#capeTexture, this.#capeCount)
+  }
+
+  /** Weicher Schatten am Boden, blasser und breiter, je höher die Figur springt */
+  #drawShadow(view: Matrix, lift: number): void {
+    const gl = this.#gl
+    const program = this.#shadowProgram
+    const high = Math.max(0, lift)
+    gl.useProgram(program)
+    gl.uniformMatrix4fv(gl.getUniformLocation(program, 'view'), false, view)
+    gl.uniform2f(gl.getUniformLocation(program, 'size'), 12 + high * 0.35, 9 + high * 0.3)
+    gl.uniform1f(gl.getUniformLocation(program, 'strength'), 0.85 / (1 + high * 0.14))
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.#shadow)
+    const spot = gl.getAttribLocation(program, 'spot')
+    gl.enableVertexAttribArray(spot)
+    gl.vertexAttribPointer(spot, 2, gl.FLOAT, false, 0, 0)
+    gl.enable(gl.BLEND)
+    gl.depthMask(false)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    gl.depthMask(true)
+    gl.disable(gl.BLEND)
   }
 
   #paint(buffer: WebGLBuffer, texture: WebGLTexture, count: number): void {

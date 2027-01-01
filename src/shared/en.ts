@@ -809,6 +809,7 @@ export const en: Record<string, string> = {
   'Läuft gerade': 'Now playing',
   'Vorheriger Titel': 'Previous track',
   'Nächster Titel': 'Next track',
+  'Stelle im Lied': 'Position in the track',
   'Pause': 'Pause',
   'Abspielen': 'Play',
   'Im Browser öffnen': 'Open in browser',

@@ -240,7 +240,7 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
     wearLook: (id) => wardrobe.wearLook(id),
 
     getMedia: async () => getMedia(),
-    controlMedia: (command) => controlMedia(command),
+    controlMedia: (command, position) => controlMedia(command, position),
     listNews: (refresh) => listNews(refresh),
     linkDiscord: () => linkDiscord(),
     unlinkDiscord: async () => unlinkDiscord(),

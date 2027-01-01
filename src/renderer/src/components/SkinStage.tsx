@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import type { Emote } from '../skin/poses.ts'
+import { AMBIENT, type Emote } from '../skin/poses.ts'
 import { SkinRenderer } from '../skin/renderer.ts'
 
 interface Props {
@@ -11,12 +11,20 @@ interface Props {
   zoom?: number
   /** Ohne Ziehen: ein Klick löst onClick aus. */
   onClick?: () => void
+  /** Regt sich von selbst und winkt, wenn die Maus kommt. */
+  lively?: boolean
   label: string
   className?: string
 }
 
+/** Farbe des Designs für das Licht von hinten */
+function accent(): [number, number, number] {
+  const hex = /^#([0-9a-f]{6})$/i.exec(getComputedStyle(document.documentElement).getPropertyValue('--color-accent-bright').trim())?.[1]
+  return hex ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number] : [0.35, 0.5, 0.9]
+}
+
 /** Die Spielfigur: atmet, schaut zur Maus und lässt sich drehen. */
-export function SkinStage({ skin, slim, cape, emote, zoom = 1, onClick, label, className = '' }: Props) {
+export function SkinStage({ skin, slim, cape, emote, zoom = 1, onClick, lively = false, label, className = '' }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const renderer = useRef<SkinRenderer | null>(null)
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null)
@@ -50,10 +58,20 @@ export function SkinStage({ skin, slim, cape, emote, zoom = 1, onClick, label, c
     }
     window.addEventListener('pointermove', follow)
     let last = performance.now()
+    let colored = -Infinity
+    let stir = last + 7000
     let handle = requestAnimationFrame(function step(now) {
       // Nach einer Pause nicht springen.
       if (element.width && !document.hidden) stage.frame(Math.min(0.05, (now - last) / 1000), size.current)
       last = now
+      if (now - colored > 1000) {
+        colored = now
+        stage.glow = accent()
+      }
+      if (lively && now > stir) {
+        stir = now + 7000 + Math.random() * 8000
+        if (stage.emote === 'idle' && !drag.current && !document.hidden) stage.play(AMBIENT[Math.floor(Math.random() * AMBIENT.length)]!)
+      }
       handle = requestAnimationFrame(step)
     })
     return () => {
@@ -63,7 +81,7 @@ export function SkinStage({ skin, slim, cape, emote, zoom = 1, onClick, label, c
       stage.dispose()
       renderer.current = null
     }
-  }, [])
+  }, [lively])
 
   useEffect(() => void renderer.current?.show(skin, slim, cape).catch(() => {}), [skin, slim, cape])
   useEffect(() => {
@@ -99,6 +117,7 @@ export function SkinStage({ skin, slim, cape, emote, zoom = 1, onClick, label, c
       tabIndex={onClick ? 0 : undefined}
       aria-label={label}
       title={onClick ? label : undefined}
+      onPointerEnter={() => { if (lively && renderer.current?.emote === 'idle') renderer.current.play('wave') }}
       onPointerDown={down}
       onPointerMove={moveTo}
       onPointerUp={up}

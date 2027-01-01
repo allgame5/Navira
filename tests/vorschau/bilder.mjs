@@ -19,7 +19,7 @@ const server = createServer((req, res) => {
 const SKINS = 'src/renderer/src/assets/skins/'
 const skins = readdirSync(SKINS).map((f) => [f.slice(0, -4), `data:image/png;base64,${readFileSync(SKINS + f).toString('base64')}`])
 
-function bridge({ skins, language }) {
+function bridge({ skins, language, plain }) {
   const look = ([name, image], i) => ({ id: String(i), name: name[0].toUpperCase() + name.slice(1), slim: i % 2 === 1, cape: i === 0 ? 'c1' : null, image })
   const c = document.createElement('canvas'); c.width = 64; c.height = 32
   const g = c.getContext('2d'); g.fillStyle = '#5b2bd0'; g.fillRect(0, 0, 22, 17); g.fillStyle = '#f3c14b'; g.fillRect(4, 5, 4, 6)
@@ -39,19 +39,21 @@ function bridge({ skins, language }) {
     getGameStates: [], getLogs: [], getUpdateState: null, getSync: null, getTheme: 'winter', listNavira: [], listVersions: [], listJava: [], listCrashes: [], listSessions: [], listImports: [],
     getSocials: { status: 'off', message: null, friends: [], incoming: [], outgoing: [], chats: {} },
     getWardrobe: wardrobe, refreshWardrobe: wardrobe, wearLook: { ...wardrobe, worn: '2' }, updateLook: wardrobe, listNews: news,
-    getMedia: { title: 'Nachtfahrt', artist: 'Beispielband', app: 'Spotify', playing: true, position: 74, duration: 214, cover: cover.toDataURL(), at: Date.now() }
+    getMedia: { title: 'Nachtfahrt', artist: 'Beispielband', app: 'Spotify', playing: true, position: 74, duration: 214, seek: true, cover: cover.toDataURL(), at: Date.now() }
   }
+  // Wie bei Browsern und kleinen Playern: kein Cover, langer Titel, angehalten
+  if (plain) Object.assign(answers.getMedia, { title: 'Ein sehr langer Titel, der nicht in die Karte passt', artist: '', app: 'Firefox', playing: false, cover: null, seek: false })
   window.navira = { api: new Proxy({}, { get: (_, name) => async () => structuredClone(answers[name] ?? null) }), on: () => () => {} }
 }
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] })
 const errors = []
-async function open(width, height, language) {
-  const page = await browser.newPage({ viewport: { width, height } })
+async function open(width, height, language, options = {}) {
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: options.scale ?? 1 })
   page.on('pageerror', (e) => errors.push(`${e}`))
   page.on('response', (r) => r.status() >= 400 && console.log('fehlt:', r.url()))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-  await page.addInitScript(bridge, { skins, language })
+  await page.addInitScript(bridge, { skins, language, plain: options.plain })
   await page.goto('http://localhost:4173/index.html')
   await page.waitForTimeout(2500)
   return page
@@ -81,6 +83,15 @@ await page.waitForTimeout(700)
 await page.getByRole('heading', { name: 'Discord' }).scrollIntoViewIfNeeded()
 await page.waitForTimeout(300)
 await shot(page, 'einstellungen')
+const near = await open(1240, 780, 'de', { scale: 2 })
+await shot(near, 'nah')
+await near.getByRole('button', { name: 'Garderobe öffnen' }).hover()
+await near.waitForTimeout(900)
+await shot(near, 'nah-winken')
+const plain = await open(1240, 780, 'de', { scale: 2, plain: true })
+await shot(plain, 'ohne-cover')
+await plain.waitForTimeout(5500)
+await shot(plain, 'ohne-cover-spaeter')
 const small = await open(980, 640, 'en')
 await shot(small, 'klein')
 await small.getByRole('button', { name: 'Wardrobe', exact: true }).click()

@@ -127,6 +127,26 @@
 @keyframes leave-down { to { transform: translateY(75%); opacity: 0; } }
 @keyframes enter-down { from { transform: translateY(-60%); opacity: 0; } }
 
+/* Langer Titel wandert mit Pausen an beiden Enden */
+.wander-box { mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); }
+.wander { display: inline-block; padding-right: 14px; animation: wander ease-in-out infinite alternate; }
+@keyframes wander { 0%, 18% { transform: none; } 82%, 100% { transform: translateX(var(--over)); } }
+
+/* Drei Balken, die zur Musik tanzen */
+.equalizer { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; flex: none; }
+.equalizer i { width: 2.5px; height: 100%; border-radius: 2px; background: currentColor; transform-origin: bottom; transition: transform 0.3s; animation: beat 0.9s ease-in-out infinite alternate; }
+.equalizer i:nth-child(2) { animation-duration: 0.62s; animation-delay: -0.3s; }
+.equalizer i:nth-child(3) { animation-duration: 0.76s; animation-delay: -0.5s; }
+.equalizer.paused i { animation: none; transform: scaleY(0.25); }
+@keyframes beat { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
+
+/* Leiste zum Spulen */
+.seek { display: block; width: 100%; height: 14px; appearance: none; background: none; cursor: pointer; }
+.seek:disabled { cursor: default; }
+.seek::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--color-accent-bright) var(--done), rgb(255 255 255 / 0.16) var(--done)); transition: height 0.15s; }
+.seek::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.5); transform: scale(0); transition: transform 0.15s; }
+.seek:not(:disabled):is(:hover, :active, :focus-visible)::-webkit-slider-thumb { transform: scale(1); }
+
 /* Welle um die Figur, wenn ein Outfit angezogen ist */
 .wear-ring { animation: wear 0.9s cubic-bezier(0.15, 0.7, 0.3, 1) both; }
 @keyframes wear {

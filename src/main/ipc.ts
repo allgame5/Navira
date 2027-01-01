@@ -17,7 +17,7 @@ import * as game from './services/game.ts'
 import * as imports from './services/import/index.ts'
 import * as java from './services/java.ts'
 import { listLoaderVersions } from './services/loaders.ts'
-import { controlMedia, getMedia, syncMedia } from './services/media/index.ts'
+import { syncMedia } from './services/media/index.ts'
 import * as manifest from './services/manifest.ts'
 import { listNews } from './services/news.ts'
 import { listNavira } from './services/navira/index.ts'
@@ -239,8 +239,6 @@ export function registerIpc({ window, emit, isTrusted, rendererReady }: Context)
     deleteLook: async (id) => wardrobe.deleteLook(id),
     wearLook: (id) => wardrobe.wearLook(id),
 
-    getMedia: async () => getMedia(),
-    controlMedia: (command, position) => controlMedia(command, position),
     listNews: (refresh) => listNews(refresh),
     linkDiscord: () => linkDiscord(),
     unlinkDiscord: async () => unlinkDiscord(),

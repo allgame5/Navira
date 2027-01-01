@@ -19,12 +19,10 @@ const server = createServer((req, res) => {
 const SKINS = 'src/renderer/src/assets/skins/'
 const skins = readdirSync(SKINS).map((f) => [f.slice(0, -4), `data:image/png;base64,${readFileSync(SKINS + f).toString('base64')}`])
 
-function bridge({ skins, language, plain }) {
+function bridge({ skins, language }) {
   const look = ([name, image], i) => ({ id: String(i), name: name[0].toUpperCase() + name.slice(1), slim: i % 2 === 1, cape: i === 0 ? 'c1' : null, image })
   const c = document.createElement('canvas'); c.width = 64; c.height = 32
   const g = c.getContext('2d'); g.fillStyle = '#5b2bd0'; g.fillRect(0, 0, 22, 17); g.fillStyle = '#f3c14b'; g.fillRect(4, 5, 4, 6)
-  const cover = document.createElement('canvas'); cover.width = cover.height = 128
-  const k = cover.getContext('2d'); const grad = k.createLinearGradient(0, 0, 128, 128); grad.addColorStop(0, '#ff7a59'); grad.addColorStop(1, '#5b2bd0'); k.fillStyle = grad; k.fillRect(0, 0, 128, 128)
   const wardrobe = { looks: skins.map(look), worn: '0', capes: [{ id: 'c1', name: 'Gold', image: c.toDataURL(), active: true }] }
   const profile = (id, name, mcVersion, image, n) => ({ id, name, subtitle: 'Fabric mit Performance-Mods', mcVersion, loader: 'fabric', loaderVersion: null, ramMb: null, image: `preset:${image}`, gameDir: null, jvmArgs: '', favorite: true, navira: n ? { id: 'x', published: '2026-12-30' } : null, pack: null, importedFrom: null, group: null, shared: null, server: null, createdAt: 1, lastPlayed: 1, playTimeSec: 9000 })
   const news = [
@@ -38,11 +36,8 @@ function bridge({ skins, language, plain }) {
     listAccounts: [{ uuid: 'u', name: 'SynxBit', skinUrl: skins[0][1], active: true, loginError: null }],
     getGameStates: [], getLogs: [], getUpdateState: null, getSync: null, getTheme: 'winter', listNavira: [], listVersions: [], listJava: [], listCrashes: [], listSessions: [], listImports: [],
     getSocials: { status: 'off', message: null, friends: [], incoming: [], outgoing: [], chats: {} },
-    getWardrobe: wardrobe, refreshWardrobe: wardrobe, wearLook: { ...wardrobe, worn: '2' }, updateLook: wardrobe, listNews: news,
-    getMedia: { title: 'Nachtfahrt', artist: 'Beispielband', app: 'Spotify', playing: true, position: 74, duration: 214, seek: true, cover: cover.toDataURL(), at: Date.now() }
+    getWardrobe: wardrobe, refreshWardrobe: wardrobe, wearLook: { ...wardrobe, worn: '2' }, updateLook: wardrobe, listNews: news
   }
-  // Wie bei Browsern und kleinen Playern: kein Cover, langer Titel, angehalten
-  if (plain) Object.assign(answers.getMedia, { title: 'Ein sehr langer Titel, der nicht in die Karte passt', artist: '', app: 'Firefox', playing: false, cover: null, seek: false })
   window.navira = { api: new Proxy({}, { get: (_, name) => async () => structuredClone(answers[name] ?? null) }), on: () => () => {} }
 }
 
@@ -53,7 +48,7 @@ async function open(width, height, language, options = {}) {
   page.on('pageerror', (e) => errors.push(`${e}`))
   page.on('response', (r) => r.status() >= 400 && console.log('fehlt:', r.url()))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-  await page.addInitScript(bridge, { skins, language, plain: options.plain })
+  await page.addInitScript(bridge, { skins, language })
   await page.goto('http://localhost:4173/index.html')
   await page.waitForTimeout(2500)
   return page
@@ -88,10 +83,6 @@ await shot(near, 'nah')
 await near.getByRole('button', { name: 'Garderobe öffnen' }).hover()
 await near.waitForTimeout(900)
 await shot(near, 'nah-winken')
-const plain = await open(1240, 780, 'de', { scale: 2, plain: true })
-await shot(plain, 'ohne-cover')
-await plain.waitForTimeout(5500)
-await shot(plain, 'ohne-cover-spaeter')
 const small = await open(980, 640, 'en')
 await shot(small, 'klein')
 await small.getByRole('button', { name: 'Wardrobe', exact: true }).click()

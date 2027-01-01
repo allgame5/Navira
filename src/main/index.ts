@@ -56,7 +56,6 @@ function createMain(): BrowserWindow {
   const main = createMainWindow()
   main.on('maximize', () => emit('maximized', true))
   main.on('unmaximize', () => emit('maximized', false))
-  for (const change of ['show', 'hide', 'minimize', 'restore'] as const) main.on(change as 'show', () => syncMedia())
   main.on('close', (e) => {
     // Solange Minecraft läuft, im Hintergrund bleiben, damit Spielzeit und Logs vollständig sind.
     if (runningCount() > 0) {
@@ -113,8 +112,7 @@ function connectServices(rendererReady: () => void): void {
     playing: () => runningCount() > 0
   })
   setWardrobeListener((w) => emit('wardrobe', w))
-  // Ohne sichtbares Fenster und ohne laufendes Spiel sieht niemand die Anzeige.
-  initMedia((m) => emit('media', m), () => runningCount() > 0 || (win !== null && !win.isDestroyed() && win.isVisible() && !win.isMinimized()))
+  initMedia(() => runningCount() > 0)
   initUpdater((s) => emit('update', s), () => getGameStates().length > 0)
   initGame({
     progress: (p) => emit('progress', p),

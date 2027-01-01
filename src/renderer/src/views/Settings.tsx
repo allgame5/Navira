@@ -144,7 +144,7 @@ export function SettingsView() {
             </Section>
             <Section title={t('Ton und Musik')}>
               <Toggle label={t('Klänge')} hint={t('Beim Klicken und Umschalten.')} checked={settings.uiSounds} onChange={(uiSounds) => saveSettings({ uiSounds })} />
-              <Toggle label={t('Läuft gerade')} hint={t('Zeigt Spotify, Browser und andere Player auf der Startseite und mit Navira Menus im Spiel. Nichts davon verlässt deinen PC.')} checked={settings.nowPlaying} onChange={(nowPlaying) => saveSettings({ nowPlaying })} />
+              <Toggle label={t('Musik im Spiel')} hint={t('Navira Menus zeigt in Minecraft, was in Spotify, Browsern und anderen Playern läuft. Wo und wie, stellst du dort unter Optionen → Musik & Geräusche ein. Nichts davon verlässt deinen PC.')} checked={settings.nowPlaying} onChange={(nowPlaying) => saveSettings({ nowPlaying })} />
             </Section>
             <Section title={t('Discord')}>
               {settings.discordUser ? (

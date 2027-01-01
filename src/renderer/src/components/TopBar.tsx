@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Bell, Check, LogOut, MessageCircle, Plus, Settings as Gear } from 'lucide-react'
+import { Bell, Check, LogOut, MessageCircle, Newspaper, Plus, Settings as Gear } from 'lucide-react'
 import { APP_NAME } from '../../../shared/brand.ts'
 import { api, attempt, hideSocials, openDialog, setView, showSocials, useSignedIn, useStore, type View } from '../store.ts'
 import { formatDateTime } from '../format.ts'
@@ -15,7 +15,6 @@ const TABS: { view: View; label: string }[] = [
   { view: 'wardrobe', label: 'Garderobe' },
   { view: 'versions', label: 'Versions' },
   { view: 'browse', label: 'Browse' },
-  { view: 'news', label: 'News' },
   { view: 'stats', label: 'Stats' }
 ]
 
@@ -43,6 +42,18 @@ function Popover({ button, children }: { button: (toggle: () => void, open: bool
         </div>
       )}
     </div>
+  )
+}
+
+/** Nur ein kleines Zeichen. Der Punkt zeigt, dass es etwas Neues gibt. */
+function NewsButton() {
+  const open = useStore((s) => s.view === 'news')
+  const fresh = useStore((s) => (s.news?.find((n) => n.source !== 'snapshot')?.date ?? '') > s.newsSeen)
+  return (
+    <IconButton label={fresh ? t('News, etwas Neues') : 'News'} aria-current={open ? 'page' : undefined} data-sound="page" className={`relative ${open ? 'bg-white/12 text-ink' : ''}`} onClick={() => setView('news')}>
+      <Newspaper size={18} />
+      {fresh && !open && <span className="absolute top-1.5 right-1.5 size-2.5 rounded-full border-2 border-base bg-accent-bright" />}
+    </IconButton>
   )
 }
 
@@ -166,6 +177,7 @@ export function TopBar() {
       </nav>
       <div className="ml-auto flex items-center gap-1">
         <div className="no-drag flex items-center gap-1">
+          <NewsButton />
           <SocialsButton />
           <Notifications />
           <IconButton label={t('Einstellungen')} aria-current={view === 'settings' ? 'page' : undefined} className={view === 'settings' ? 'bg-white/12 text-ink' : ''} onClick={() => setView('settings')}>

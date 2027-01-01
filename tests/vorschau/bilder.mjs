@@ -70,7 +70,7 @@ for (const [name, file] of [['Vorlagen', 'vorlagen'], ['Capes', 'capes'], ['Anim
   await page.waitForTimeout(1800)
   await shot(page, file)
 }
-await page.getByRole('button', { name: 'News', exact: true }).click()
+await page.getByRole('button', { name: /^News/ }).click()
 await page.waitForTimeout(900)
 await shot(page, 'news')
 await page.getByRole('button', { name: 'Einstellungen' }).click()

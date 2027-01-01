@@ -74,6 +74,20 @@ und geänderte erscheinen dort ohne neues Release, wie das geht, steht in dessen
 - Voreinstellungen (Speicher, Grafik, Tasten, Einstellungen der Mods) stehen ebenfalls dort, im Ordner `presets/`. Sie gelten nur am
   Anfang und überschreiben nie, was der Spieler geändert hat.
 
+## Garderobe und Musik
+
+Launcher und Mods teilen sich den Ordner `~/.navira` (oder `NAVIRA_SHARED_DIR`):
+
+| Datei | Inhalt |
+| --- | --- |
+| `wardrobe/index.json` und `<sha1>.png` | Outfits, auch von Navira Menus gelesen und geändert |
+| `playing/now.json`, `cover.png` | Was gerade läuft, schreibt der Launcher |
+| `playing/command.json` | Befehle aus dem Spiel: Pause, vor, zurück |
+| `discord.json` | Verbundenes Discord-Konto: ID, Name, Bild |
+
+- Was läuft, fragt der Launcher unter Windows über die Mediensteuerung von Windows ab, unter Linux über MPRIS. Nichts davon verlässt den PC.
+- Das Discord-Konto kommt von der geöffneten Discord-App, ohne Passwort und ohne eigene Anmeldung.
+
 ## Aus anderen Launchern übernehmen
 
 `src/main/services/import/` liest die Daten der anderen Launcher und kopiert Welten, Mods und Einstellungen in eine neue Instanz.

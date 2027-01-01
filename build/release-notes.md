@@ -1,6 +1,7 @@
-- Neu: Übersicht vor dem Installieren mit Beschreibung, Bildern, Versionen und allem, was mitinstalliert wird. Klicke dafür unter Browse auf einen Eintrag
-- Filter nach Kategorie und Sortierung für Mods, Modpacks, Resource Packs, Shader und Datapacks
-- Updates für installierte Mods: Du siehst, was sich ändert, und wählst aus, was aktualisiert wird. Einzelne Mods lassen sich dauerhaft ausnehmen
-- Installierte Mods zeigen jetzt Bild, Version und was sie machen, auch wenn sie nicht von Modrinth sind
-- Suche, Filter und Sortierung für Installiertes. Mehrere auf einmal aktivieren, deaktivieren, aktualisieren oder entfernen
-- Warnung, wenn eine andere Mod das braucht, was du entfernst, und Hinweis auf fehlende Mods
+- Neu: Garderobe mit 3D-Figur. Skins aus einer Datei, von einem Spieler oder aus den Vorlagen holen, Cape wählen und anziehen
+- 12 Animationen für deine Figur. Ein Klick auf die Figur auf der Startseite öffnet die Garderobe
+- Läuft gerade: Spotify, Browser und andere Player auf der Startseite sehen und steuern
+- News von Navira und Minecraft an einem Ort
+- Discord-Konto verbinden unter Einstellungen → Discord
+- Neue, sattere Klänge. Abschaltbar unter Einstellungen → Ton und Musik
+- Outfits und Musik erscheinen mit Navira Menus 6 auch im Spiel

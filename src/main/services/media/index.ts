@@ -1,5 +1,5 @@
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, unwatchFile, watchFile } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, unwatchFile, utimesSync, watchFile } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -26,6 +26,8 @@ const LINUX_POLL_MS = 1500
 const COMMAND_POLL_MS = 250
 const COMMAND_MAX_AGE_MS = 5000
 const RESTART_MS = 20_000
+/** So oft zeigt die Datei, dass der Launcher noch läuft. Das Spiel blendet sie nach 30 Sekunden Stille aus. */
+const ALIVE_MS = 10_000
 const COVER = 128
 
 const run = promisify(execFile)
@@ -50,6 +52,14 @@ export function initMedia(listener: typeof emit, visible: () => boolean): void {
   mkdirSync(dir(), { recursive: true })
   rmSync(join(dir(), 'now.json'), { force: true })
   watchFile(join(dir(), 'command.json'), { interval: COMMAND_POLL_MS, persistent: false }, readCommand)
+  setInterval(() => {
+    if (!current) return
+    try {
+      utimesSync(join(dir(), 'now.json'), new Date(), new Date())
+    } catch {
+      // Die Datei kommt mit der nächsten Meldung wieder.
+    }
+  }, ALIVE_MS).unref()
   syncMedia()
 }
 

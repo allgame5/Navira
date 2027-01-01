@@ -125,6 +125,7 @@ export async function refreshWardrobe(): Promise<WardrobeState> {
     const same = index.looks.filter((l) => l.file === file && l.slim === slim)
     const worn = same.find((l) => l.id === index.worn) ?? same.find((l) => l.cape === cape) ?? same[0] ?? store(index, account.name, data, slim, cape)
     index.worn = worn.id
+    setSkin(account.uuid, skin.url.replace(/^http:/, 'https:'))
   }
   return saveIndex(index)
 }

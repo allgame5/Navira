@@ -259,7 +259,9 @@ export function snapshot(skin: string, slim: boolean, cape: string | null, emote
       await renderer.show(skin, slim, cape)
       renderer.yaw = yaw
       renderer.freeze(emote, at)
-      renderer.frame(0, 1.12)
+      // Sprünge und hohe Arme brauchen mehr Platz nach oben.
+      const tall = emote === 'jump' || emote === 'cheer'
+      renderer.frame(0, tall ? 0.86 : 1.12, tall ? 19 : emote === 'sit' ? 11 : 16)
       return renderer.canvas.toDataURL()
     })
     queue = shot.catch(() => {})

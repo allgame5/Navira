@@ -49,6 +49,7 @@ const errors = []
 async function open(width, height, language) {
   const page = await browser.newPage({ viewport: { width, height } })
   page.on('pageerror', (e) => errors.push(`${e}`))
+  page.on('response', (r) => r.status() >= 400 && console.log('fehlt:', r.url()))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   await page.addInitScript(bridge, { skins, language })
   await page.goto('http://localhost:4173/index.html')

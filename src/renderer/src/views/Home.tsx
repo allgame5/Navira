@@ -21,9 +21,9 @@ function Figure() {
   if (!skin) return null
   return (
     <SkinStage
-      key={account?.uuid} skin={skin} slim={look?.slim ?? false} cape={capes.find((c) => c.active)?.image ?? null} emote={GREETING} zoom={1.02}
+      key={account?.uuid} skin={skin} slim={look?.slim ?? false} cape={capes.find((c) => c.active)?.image ?? null} emote={GREETING} zoom={0.98}
       label={t('Garderobe öffnen')} onClick={() => { play('page'); setView('wardrobe') }}
-      className="animate-fade h-full w-[clamp(11rem,19vw,19rem)] shrink-0 cursor-pointer! drop-shadow-2xl max-[1060px]:hidden"
+      className="animate-fade h-full -mx-10 w-[clamp(17rem,27vw,26rem)] shrink-0 cursor-pointer! drop-shadow-2xl max-[1060px]:hidden"
     />
   )
 }

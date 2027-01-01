@@ -823,7 +823,6 @@ export const en: Record<string, string> = {
   'Skin nicht hinzugefügt': "Skin couldn't be added",
   'Outfit nicht geändert': "Outfit couldn't be changed",
   'Skin nicht gewechselt': "Skin couldn't be changed",
-  '{0} angezogen': 'Now wearing {0}',
   'Auf Servern siehst du ihn nach dem nächsten Beitreten.': 'On servers it shows the next time you join.',
   'Vorlagen': 'Templates',
   'Animationen': 'Animations',

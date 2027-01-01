@@ -7,7 +7,7 @@ import { Button, Empty, IconButton, Page, Segmented } from '../components/ui.tsx
 import { loadImage, snapshot } from '../skin/renderer.ts'
 import { EMOTES, type Emote } from '../skin/poses.ts'
 import { play } from '../sounds.ts'
-import { api, attempt, openDialog, pushNotice, useSignedIn, useStore } from '../store.ts'
+import { api, attempt, openDialog, useSignedIn, useStore } from '../store.ts'
 
 type Tab = 'looks' | 'templates' | 'capes' | 'emotes'
 
@@ -135,7 +135,6 @@ export function Wardrobe() {
     play('apply')
     act('cheer')
     setFlash((n) => n + 1)
-    pushNotice({ id: crypto.randomUUID(), kind: 'success', title: t('{0} angezogen', target.name), body: t('Auf Servern siehst du ihn nach dem nächsten Beitreten.'), time: Date.now() })
   }
   const wearCape = (c: Cape | null): void => {
     if (!look) return
@@ -254,6 +253,7 @@ export function Wardrobe() {
                 {busy ? <RefreshCw size={16} className="animate-spin" /> : worn ? <Check size={16} /> : <Shirt size={16} />} {!signedIn ? t('Anmelden und anziehen') : worn ? t('Noch einmal anziehen') : t('Anziehen')}
               </Button>
             )}
+            {flash > 0 && !preview && <p role="status" key={flash} className="animate-rise text-center text-xs leading-relaxed text-ok">{t('Auf Servern siehst du ihn nach dem nächsten Beitreten.')}</p>}
             <p className="truncate text-center text-xs text-muted">{[account?.name, discord && `Discord: ${discord.name}`].filter(Boolean).join(' · ') || t('Gast')}</p>
           </div>
         </aside>

@@ -52,3 +52,42 @@ jobs:
           node-version: 24
       - name: Musikabfrage läuft unter Windows
         run: node tests/vorschau/windows-musik.mjs
+
+  # Die gepackte App, so wie sie ausgeliefert wird: Startet sie, und lässt sie sich nicht als Node missbrauchen?
+  gepackt:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run dist:dir
+      - name: App startet und ist abgesichert
+        shell: pwsh
+        run: node tests/vorschau/gepackt.mjs
+
+  gepackt-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build && npx electron-builder --config electron-builder.config.cjs --linux dir --publish never
+      - name: App startet und ist abgesichert
+        run: |
+          app=$(find release/linux-unpacked -maxdepth 1 -type f -iname 'navira*' -perm -u+x | head -1); echo "$app"
+          export NAVIRA_DATA_DIR="$RUNNER_TEMP/daten" NAVIRA_SHARED_DIR="$RUNNER_TEMP/navira"
+          timeout 40 xvfb-run -a "$app" --no-sandbox > app.log 2>&1 || true
+          cat app.log
+          test -d "$NAVIRA_DATA_DIR/config" && echo "ok App startet"
+          ! grep -E "Uncaught|UnhandledPromise|TypeError|ReferenceError" app.log
+          echo "require('fs').writeFileSync('$RUNNER_TEMP/als-node.txt', 'x')" > "$RUNNER_TEMP/als-node.cjs"
+          ELECTRON_RUN_AS_NODE=1 timeout 10 xvfb-run -a "$app" "$RUNNER_TEMP/als-node.cjs" --no-sandbox >/dev/null 2>&1 || true
+          test ! -e "$RUNNER_TEMP/als-node.txt" && echo "ok nicht als Node startbar"

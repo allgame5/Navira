@@ -429,11 +429,13 @@ export interface Media {
   playing: boolean
   position: number
   duration: number
+  /** Der Player lässt sich an eine andere Stelle setzen. */
+  seek: boolean
   cover: string | null
   at: number
 }
 
-export const MEDIA_COMMANDS = ['toggle', 'next', 'previous'] as const
+export const MEDIA_COMMANDS = ['toggle', 'next', 'previous', 'seek'] as const
 export type MediaCommand = (typeof MEDIA_COMMANDS)[number]
 
 export interface NewsItem {
@@ -573,8 +575,6 @@ export interface Api {
   deleteLook(id: string): Promise<WardrobeState>
   wearLook(id: string): Promise<WardrobeState>
 
-  getMedia(): Promise<Media | null>
-  controlMedia(command: MediaCommand): Promise<void>
 
   listNews(refresh?: boolean): Promise<NewsItem[]>
 
@@ -610,7 +610,7 @@ export const API_METHODS = [
   'socialsImage', 'socialsSkin', 'socialsTrust', 'socialsCode', 'socialsAdd', 'socialsAccept', 'socialsRemove',
   'getSync', 'syncOn', 'syncJoin', 'syncCode', 'syncOff', 'syncReset', 'syncErase', 'openSharedFolder', 'getTheme', 'setTheme',
   'getWardrobe', 'refreshWardrobe', 'addLook', 'pickLook', 'addLookOf', 'updateLook', 'duplicateLook', 'deleteLook', 'wearLook',
-  'getMedia', 'controlMedia', 'listNews', 'linkDiscord', 'unlinkDiscord',
+  'listNews', 'linkDiscord', 'unlinkDiscord',
   'getUpdateState', 'checkForUpdate', 'installUpdate', 'cancelUpdate',
   'rendererReady', 'openExternal', 'windowMinimize', 'windowToggleMaximize', 'windowClose'
 ] as const satisfies readonly (keyof Api)[]
@@ -635,11 +635,10 @@ export interface Events {
   settings: Settings
   theme: Theme
   wardrobe: WardrobeState
-  media: Media | null
 }
 
 export const EVENT_NAMES = [
-  'progress', 'gameState', 'logs', 'notice', 'accounts', 'profiles', 'navira', 'maximized', 'update', 'boot', 'loginPhase', 'socials', 'sync', 'settings', 'theme', 'wardrobe', 'media'
+  'progress', 'gameState', 'logs', 'notice', 'accounts', 'profiles', 'navira', 'maximized', 'update', 'boot', 'loginPhase', 'socials', 'sync', 'settings', 'theme', 'wardrobe'
 ] as const satisfies readonly (keyof Events)[]
 
 export interface Bridge {

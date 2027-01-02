@@ -16,6 +16,9 @@ const LOADER_KEYS: Record<string, Loader> = {
   'fabric-loader': 'fabric', 'quilt-loader': 'quilt', forge: 'forge', neoforge: 'neoforge'
 }
 
+/** So viel dürfen die beiliegenden Dateien entpackt belegen. Ein winziges Archiv kann sonst den Arbeitsspeicher füllen. */
+const MAX_UNPACKED = 2 * 1024 ** 3
+
 export interface PackIndex {
   formatVersion: number
   game: string
@@ -29,7 +32,14 @@ export interface PackIndex {
 export function readPack(archive: Uint8Array, gameDir: string): {
   index: PackIndex; mcVersion: string; loader: Loader; loaderVersion: string | null; tasks: DownloadTask[]; content: Record<string, string>; extra: [string, Uint8Array][]
 } {
-  const files = unzipSync(archive, { filter: (f) => !f.name.endsWith('/') })
+  let unpacked = 0
+  const files = unzipSync(archive, {
+    filter: (f) => {
+      if (f.name.endsWith('/')) return false
+      if ((unpacked += f.originalSize) > MAX_UNPACKED) throw new Error(t('Dieses Modpack-Format kennt der Launcher nicht.'))
+      return true
+    }
+  })
   const raw = files['modrinth.index.json']
   if (!raw) throw new Error(t('Diese Datei ist kein Modpack von Modrinth.'))
   const index = JSON.parse(strFromU8(raw)) as PackIndex
@@ -40,10 +50,11 @@ export function readPack(archive: Uint8Array, gameDir: string): {
   const content: Record<string, string> = {}
   const tasks = index.files.filter((f) => f.env?.client !== 'unsupported').map((f): DownloadTask => {
     const url = f.downloads.find((u) => URL.canParse(u) && new URL(u).protocol === 'https:' && HOSTS.has(new URL(u).host))
-    if (!url) throw new Error(t('Keine ladbare Datei für {0}.', f.path))
+    // Ohne Prüfsumme ließe sich nicht erkennen, ob eine Datei unterwegs ausgetauscht wurde.
+    if (!url || !/^[0-9a-f]{40}$/i.test(f.hashes?.sha1)) throw new Error(t('Keine ladbare Datei für {0}.', f.path))
     const project = /^https:\/\/cdn\.modrinth\.com\/data\/(\w+)\//.exec(url)?.[1]
     if (project) content[f.path.replaceAll('\\', '/').replace(/^mods\//, '')] = project
-    return { url, sha1: f.hashes.sha1, size: f.fileSize, path: safeJoin(gameDir, f.path) }
+    return { url, sha1: f.hashes.sha1.toLowerCase(), size: f.fileSize, path: safeJoin(gameDir, f.path) }
   })
   // client-overrides steht im Format über overrides und kommt deshalb zuletzt.
   const extra = ['overrides/', 'client-overrides/'].flatMap((prefix) =>

@@ -1,11 +1,12 @@
-import { BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, session, shell } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { BootStatus } from '../shared/types.ts'
 import { delay } from './core/http.ts'
 import { t } from '../shared/i18n.ts'
 
-const DEV_URL = process.env.ELECTRON_RENDERER_URL
+/** Nur beim Entwickeln: In der fertigen App darf niemand über eine Umgebungsvariable eine fremde Seite unterschieben. */
+const DEV_URL = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
 const FADE_MS = 260
 
 const rendererFile = (name: string): string => join(import.meta.dirname, '../renderer', name)
@@ -22,6 +23,27 @@ const webPreferences = {
 /** Nur das Hauptfenster darf Backend-Methoden aufrufen. */
 export const isTrusted = (url: string): boolean =>
   DEV_URL ? url.startsWith(DEV_URL) : url.split(/[?#]/)[0] === pathToFileURL(rendererFile('index.html')).href
+
+/** Gilt für jedes Fenster: keine fremden Seiten, keine eingebetteten Fenster, keine Rechte wie Kamera oder Mikrofon. */
+export function lockDown(): void {
+  app.on('web-contents-created', (_, contents) => {
+    contents.setWindowOpenHandler(({ url }) => {
+      if (url.startsWith('https://')) void shell.openExternal(url)
+      return { action: 'deny' }
+    })
+    contents.on('will-frame-navigate', (e) => {
+      if (!isTrusted(e.url)) e.preventDefault()
+    })
+    contents.on('will-redirect', (e) => {
+      if (!isTrusted(e.url)) e.preventDefault()
+    })
+    contents.on('will-attach-webview', (e) => e.preventDefault())
+  })
+  // Gebraucht wird nur „In die Zwischenablage kopieren“.
+  const allowed = (permission: string): boolean => permission === 'clipboard-sanitized-write'
+  session.defaultSession.setPermissionRequestHandler((_, permission, answer) => answer(allowed(permission)))
+  session.defaultSession.setPermissionCheckHandler((_, permission) => allowed(permission))
+}
 
 export interface Splash {
   status(text: string, percent: number): void
@@ -61,13 +83,6 @@ export function createMainWindow(): BrowserWindow {
     roundedCorners: true,
     backgroundColor: '#0b0e14',
     webPreferences
-  })
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://')) void shell.openExternal(url)
-    return { action: 'deny' }
-  })
-  win.webContents.on('will-navigate', (e) => {
-    if (!isTrusted(e.url)) e.preventDefault()
   })
   return win
 }

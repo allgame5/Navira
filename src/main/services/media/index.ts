@@ -16,11 +16,11 @@ import { encodeScript, WINDOWS_SCRIPT } from './windows.ts'
 import { t } from '../../../shared/i18n.ts'
 
 /**
- * Zeigt, was gerade läuft, und steuert den Player. Im Spiel zeigt NaviraMENUS dasselbe an:
+ * Fragt, was gerade läuft, und steuert den Player. Zu sehen ist das nur im Spiel, mit NaviraMENUS:
  *
  *   playing/now.json      { title, artist, app, playing, position, duration, at, cover }
  *   playing/cover.png     Cover, 128 Pixel breit
- *   playing/command.json  Befehl aus dem Spiel: { action, at }
+ *   playing/command.json  Befehl aus dem Spiel: { action, at, position }
  */
 const LINUX_POLL_MS = 1500
 const COMMAND_POLL_MS = 250
@@ -29,10 +29,11 @@ const RESTART_MS = 20_000
 /** So oft zeigt die Datei, dass der Launcher noch läuft. Das Spiel blendet sie nach 30 Sekunden Stille aus. */
 const ALIVE_MS = 10_000
 const COVER = 128
+/** So lange melden Player nach dem Spulen manchmal noch die alte Stelle. */
+const SEEK_SETTLE_MS = 1800
 
 const run = promisify(execFile)
 let current: Media | null = null
-let emit: (media: Media | null) => void = () => {}
 let wanted = (): boolean => false
 let helper: ChildProcessWithoutNullStreams | null = null
 let timer: NodeJS.Timeout | null = null
@@ -41,14 +42,13 @@ let player = ''
 let coverKey = ''
 let cover: string | null = null
 let lastCommand = Date.now()
+let seekUntil = 0
 
 const dir = (): string => join(sharedDir(), 'playing')
-export const getMedia = (): Media | null => current
 
-/** visible: Jemand sieht gerade die Anzeige, im Launcher oder im Spiel. */
-export function initMedia(listener: typeof emit, visible: () => boolean): void {
-  emit = listener
-  wanted = () => getSettings().nowPlaying && visible()
+/** running: Es läuft gerade ein Spiel. Sonst fragt der Launcher nichts ab. */
+export function initMedia(running: () => boolean): void {
+  wanted = () => getSettings().nowPlaying && running()
   mkdirSync(dir(), { recursive: true })
   rmSync(join(dir(), 'now.json'), { force: true })
   watchFile(join(dir(), 'command.json'), { interval: COMMAND_POLL_MS, persistent: false }, readCommand)
@@ -161,7 +161,7 @@ async function publish(raw: RawMedia | null): Promise<void> {
     if (!current) return
     current = null
     rmSync(join(dir(), 'now.json'), { force: true })
-    return emit(null)
+    return
   }
   const song = `${raw.title}|${raw.artist}`
   const key = raw.cover === 'same' ? coverKey : `${song}|${raw.cover?.length ?? 0}`
@@ -173,20 +173,35 @@ async function publish(raw: RawMedia | null): Promise<void> {
     cover = loaded
   }
   const now = Date.now()
+  if (now < seekUntil && current && current.title === raw.title && current.artist === raw.artist && current.playing === raw.playing) return
   const expected = current && current.position + (current.playing ? (now - current.at) / 1000 : 0)
   // Zwischen zwei Meldungen zählt die Anzeige selbst weiter.
-  if (current && current.cover === cover && current.title === raw.title && current.artist === raw.artist && current.playing === raw.playing && current.duration === raw.duration && Math.abs(expected! - raw.position) < 2.5) return
-  current = { ...raw, cover, at: now }
+  if (current && current.cover === cover && current.title === raw.title && current.artist === raw.artist && current.playing === raw.playing && current.duration === raw.duration && current.seek === raw.seek && Math.abs(expected! - raw.position) < 2.5) return
+  show({ ...raw, cover, at: now })
+}
+
+/** Meldet den Stand an das Spiel. */
+function show(media: Media): void {
+  current = media
   try {
-    replaceFile(join(dir(), 'now.json'), JSON.stringify({ ...current, cover: cover ? key : null }))
+    replaceFile(join(dir(), 'now.json'), JSON.stringify({ ...media, cover: cover ? coverKey : null }))
   } catch {
     // Das Spiel liest gerade. Die nächste Meldung kommt gleich.
   }
-  emit(current)
 }
 
-export async function controlMedia(command: MediaCommand): Promise<void> {
+async function controlMedia(command: MediaCommand, position = 0): Promise<void> {
   if (!MEDIA_COMMANDS.includes(command)) return
+  if (command === 'seek') {
+    if (!current?.seek || !Number.isFinite(position)) return
+    const target = Math.round(Math.max(0, Math.min(current.duration, position)))
+    const before = current.position + (current.playing ? (Date.now() - current.at) / 1000 : 0)
+    seekUntil = Date.now() + SEEK_SETTLE_MS
+    show({ ...current, position: target, at: Date.now() })
+    if (helper) helper.stdin.write(`seek ${target}\n`)
+    else if (player) await run('busctl', ['--user', 'call', player, OBJECT, INTERFACE, 'Seek', 'x', '--', String(Math.round((target - before) * 1e6))], { timeout: 3000 })
+    return
+  }
   if (helper) helper.stdin.write(`${command}\n`)
   else if (player) {
     const method = { toggle: 'PlayPause', next: 'Next', previous: 'Previous' }[command]
@@ -199,10 +214,10 @@ function readCommand(): void {
   const file = join(dir(), 'command.json')
   if (!existsSync(file)) return
   try {
-    const { action, at } = JSON.parse(readFileSync(file, 'utf8')) as { action: MediaCommand; at: number }
+    const { action, at, position } = JSON.parse(readFileSync(file, 'utf8')) as { action: MediaCommand; at: number; position?: number }
     if (!(at > lastCommand) || Date.now() - at > COMMAND_MAX_AGE_MS) return
     lastCommand = at
-    controlMedia(action).catch(() => {})
+    controlMedia(action, Number(position)).catch(() => {})
   } catch {
     // Halb geschrieben: Die nächste Änderung meldet sich wieder.
   }

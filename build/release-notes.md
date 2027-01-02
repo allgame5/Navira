@@ -1,7 +1,4 @@
-- Neu: Garderobe mit 3D-Figur. Skins aus einer Datei, von einem Spieler oder aus den Vorlagen holen, Cape wählen und anziehen
-- 12 Animationen für deine Figur. Ein Klick auf die Figur auf der Startseite öffnet die Garderobe
-- Läuft gerade: Spotify, Browser und andere Player auf der Startseite sehen und steuern
-- News von Navira und Minecraft an einem Ort
-- Discord-Konto verbinden unter Einstellungen → Discord
-- Neue, sattere Klänge. Abschaltbar unter Einstellungen → Ton und Musik
-- Outfits und Musik erscheinen mit Navira Menus 6 auch im Spiel
+- Die Musikkarte ist nicht mehr im Launcher, sondern nur noch in Minecraft mit Navira Menus. Ob und wie sie dort erscheint, stellst du im Spiel ein
+- News sind jetzt ein kleines Zeichen oben rechts. Ein Punkt zeigt, wenn es etwas Neues gibt
+- Deine Figur sieht besser aus: Haare, Kapuze und Jacke haben echte 3D-Kanten, dazu Licht in der Farbe deines Designs und ein Schatten. Das Flimmern an Bund und Kragen ist weg
+- Sie steht lockerer, schaut sich um, streckt sich und winkt dir zu, wenn du mit der Maus kommst

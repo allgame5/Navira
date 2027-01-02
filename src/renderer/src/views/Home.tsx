@@ -1,12 +1,10 @@
-import { ArrowRight, Download, Play, Server, SlidersHorizontal, Square } from 'lucide-react'
+import { ArrowRight, Download, Play, Server, Shirt, SlidersHorizontal, Square } from 'lucide-react'
 import { useRef, type WheelEvent } from 'react'
 import { t } from '../../../shared/i18n.ts'
 import { LOADER_NAMES } from '../../../shared/types.ts'
-import { NowPlaying } from '../components/NowPlaying.tsx'
 import { ProgressCard } from '../components/ProgressCard.tsx'
 import { SkinStage } from '../components/SkinStage.tsx'
 import { Button } from '../components/ui.tsx'
-import { formatDate } from '../format.ts'
 import { imageUrl } from '../images.ts'
 import { api, homeProfiles, installOffer, launchProfile, openDialog, selectProfile, setView, useActiveProfile, useServer, useStore } from '../store.ts'
 import { play } from '../sounds.ts'
@@ -20,29 +18,19 @@ function Figure() {
   const skin = look?.image ?? account?.skinUrl
   if (!skin) return null
   return (
+    <div className="group/figure animate-fade relative mr-[5vw] h-full w-[clamp(17rem,27vw,26rem)] shrink-0 max-[1060px]:hidden">
     <SkinStage
-      key={account?.uuid} skin={skin} slim={look?.slim ?? false} cape={capes.find((c) => c.active)?.image ?? null} emote={GREETING} zoom={0.98}
+      lively key={account?.uuid} skin={skin} slim={look?.slim ?? false} cape={capes.find((c) => c.active)?.image ?? null} emote={GREETING} zoom={0.98}
       label={t('Garderobe öffnen')} onClick={() => { play('page'); setView('wardrobe') }}
-      className="animate-fade h-full -mx-10 w-[clamp(17rem,27vw,26rem)] shrink-0 cursor-pointer! drop-shadow-2xl max-[1060px]:hidden"
+      className="size-full cursor-pointer!"
     />
+      <span className="glass pointer-events-none absolute bottom-2 left-1/2 flex -translate-x-1/2 translate-y-1 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap opacity-0 transition duration-200 group-hover/figure:translate-y-0 group-hover/figure:opacity-100 group-has-[:focus-visible]/figure:opacity-100">
+        <Shirt size={13} /> {t('Garderobe öffnen')}
+      </span>
+    </div>
   )
 }
 const GREETING = { name: 'wave' as const, at: 0 }
-
-/** Die neueste Meldung als kleine Karte */
-function Headline() {
-  const item = useStore((s) => s.news?.find((n) => n.source !== 'snapshot'))
-  if (!item) return null
-  return (
-    <button type="button" data-sound="page" onClick={() => setView('news')} className="glass animate-rise group w-full overflow-hidden rounded-2xl text-left transition hover:border-white/25">
-      {item.image && <img src={item.image} alt="" className="h-24 w-full object-cover transition duration-500 group-hover:brightness-110 [@media(max-height:720px)]:hidden" />}
-      <span className="block p-3.5">
-        <span className="flex items-center justify-between text-xs text-muted"><b className="text-accent-bright">News</b>{formatDate(Date.parse(item.date))}</span>
-        <span className="mt-1 line-clamp-2 block text-sm leading-snug font-bold">{item.title}</span>
-      </span>
-    </button>
-  )
-}
 
 /** Zeigt nur die neueste Instanz von Navira und die Favoriten. Alles andere steht unter „Instanzen“. */
 export function Home() {
@@ -129,10 +117,6 @@ export function Home() {
         )}
       </section>
       <Figure />
-      <aside className="flex w-72 shrink-0 flex-col justify-end gap-3 pb-9 max-[900px]:hidden">
-        <Headline />
-        <NowPlaying />
-      </aside>
       </div>
 
       {progress && <ProgressCard progress={progress} className="animate-rise mb-4 w-full max-w-md" />}

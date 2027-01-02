@@ -21,7 +21,7 @@ import { initSocials, syncSocials } from './services/socials.ts'
 import { initSync, startSync } from './services/sync.ts'
 import { checkForUpdate, initUpdater } from './services/updater.ts'
 import { setWardrobeListener } from './services/wardrobe.ts'
-import { createMainWindow, fadeIn, isTrusted, loadMain, openSplash } from './windows.ts'
+import { createMainWindow, fadeIn, isTrusted, loadMain, lockDown, openSplash } from './windows.ts'
 import { setLanguage, t } from '../shared/i18n.ts'
 
 
@@ -56,7 +56,6 @@ function createMain(): BrowserWindow {
   const main = createMainWindow()
   main.on('maximize', () => emit('maximized', true))
   main.on('unmaximize', () => emit('maximized', false))
-  for (const change of ['show', 'hide', 'minimize', 'restore'] as const) main.on(change as 'show', () => syncMedia())
   main.on('close', (e) => {
     // Solange Minecraft läuft, im Hintergrund bleiben, damit Spielzeit und Logs vollständig sind.
     if (runningCount() > 0) {
@@ -113,8 +112,7 @@ function connectServices(rendererReady: () => void): void {
     playing: () => runningCount() > 0
   })
   setWardrobeListener((w) => emit('wardrobe', w))
-  // Ohne sichtbares Fenster und ohne laufendes Spiel sieht niemand die Anzeige.
-  initMedia((m) => emit('media', m), () => runningCount() > 0 || (win !== null && !win.isDestroyed() && win.isVisible() && !win.isMinimized()))
+  initMedia(() => runningCount() > 0)
   initUpdater((s) => emit('update', s), () => getGameStates().length > 0)
   initGame({
     progress: (p) => emit('progress', p),
@@ -132,6 +130,7 @@ function connectServices(rendererReady: () => void): void {
 
 /** Ladescreen zeigen, alles vorbereiten, dann Login-Screen oder Hauptansicht einblenden. */
 async function boot(): Promise<void> {
+  lockDown()
   initPaths(app.getPath('userData'))
   setLanguage(getSettings().language)
   const splash = await openSplash()

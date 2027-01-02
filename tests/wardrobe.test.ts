@@ -8,7 +8,7 @@ import { inspectSkin, readPng } from '../src/main/core/skin.ts'
 import { appName, parseLine, parseMpris } from '../src/main/services/media/parse.ts'
 import { encodeScript, WINDOWS_SCRIPT } from '../src/main/services/media/windows.ts'
 import { boxes, buildMesh } from '../src/renderer/src/skin/model.ts'
-import { emptyPose, EMOTES, follow, poseFor } from '../src/renderer/src/skin/poses.ts'
+import { AMBIENT, emptyPose, EMOTES, follow, poseFor } from '../src/renderer/src/skin/poses.ts'
 
 const SKINS = join(import.meta.dirname, '../src/renderer/src/assets/skins')
 
@@ -46,7 +46,11 @@ test('Skins: Vorlagen sind gültig, schmale Arme werden erkannt, alles andere ab
 
 test('Figur: sechs Flächen je Kasten, Bewegungen bleiben endlich und gehen weich ineinander über', () => {
   assert.equal(buildMesh(boxes(false), 64, 64).length, 12 * 6 * 6 * 9)
-  for (const emote of EMOTES) {
+  // Plastische zweite Schicht: ein einzelner Punkt wird ein Block aus Deckel und vier Seiten.
+  const single = buildMesh(boxes(false), 64, 64, (x, y) => x === 42 && y === 10)
+  assert.equal(single.length, (6 * 6 + 5) * 6 * 9)
+  assert.ok(single.every(Number.isFinite))
+  for (const emote of [...EMOTES, ...AMBIENT]) {
     const pose = emptyPose()
     for (let t = 0; t < 5; t += 0.05) follow(pose, poseFor(emote, t, t), 0.05)
     assert.ok([pose.lift, pose.yaw, ...Object.values(pose.limbs).flat()].every(Number.isFinite), emote)
@@ -57,7 +61,7 @@ test('Musik: Windows-Zeilen, MPRIS und Namen der Player', () => {
   assert.equal(parseLine('null'), null)
   assert.equal(parseLine('kaputt'), undefined)
   assert.deepEqual(parseLine('{"title":"A","artist":"B","app":"SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify","playing":true,"position":3,"duration":200,"cover":null}'), {
-    title: 'A', artist: 'B', app: 'Spotify', playing: true, position: 3, duration: 200, cover: null
+    title: 'A', artist: 'B', app: 'Spotify', playing: true, position: 3, duration: 200, seek: false, cover: null
   })
   assert.equal(appName('org.mpris.MediaPlayer2.firefox.instance_1_42'), 'Firefox')
   assert.equal(appName('MeinPlayer.exe'), 'MeinPlayer')
@@ -65,7 +69,7 @@ test('Musik: Windows-Zeilen, MPRIS und Namen der Player', () => {
     { type: 's', data: 'Playing' }, { type: 'x', data: 42_000_000 },
     { type: 'a{sv}', data: { 'xesam:title': { type: 's', data: 'Lied' }, 'xesam:artist': { type: 'as', data: ['X', 'Y'] }, 'mpris:length': { type: 't', data: 180_000_000 } } }
   ].map((l) => JSON.stringify(l)).join('\n')
-  assert.deepEqual(parseMpris('org.mpris.MediaPlayer2.spotify', lines), { title: 'Lied', artist: 'X, Y', app: 'Spotify', playing: true, position: 42, duration: 180, cover: null })
+  assert.deepEqual(parseMpris('org.mpris.MediaPlayer2.spotify', lines), { title: 'Lied', artist: 'X, Y', app: 'Spotify', playing: true, position: 42, duration: 180, seek: true, cover: null })
   assert.equal(parseMpris('x', ''), null)
   // Windows erlaubt für einen Programmstart höchstens 32767 Zeichen.
   assert.ok(encodeScript(WINDOWS_SCRIPT).length < 30_000)

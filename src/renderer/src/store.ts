@@ -1,7 +1,7 @@
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
 import type {
-  Account, GameState, SocialsState, LogLine, LoginPhase, McVersion, Media, NaviraOffer, NewsItem, Notice, Profile, Progress, Settings, SyncInfo, SystemInfo, UpdateState, WardrobeState
+  Account, GameState, SocialsState, LogLine, LoginPhase, McVersion, NaviraOffer, NewsItem, Notice, Profile, Progress, Settings, SyncInfo, SystemInfo, UpdateState, WardrobeState
 } from '../../shared/types.ts'
 import { THEMES, type Theme } from '../../shared/brand.ts'
 import { setLanguage, t } from '../../shared/i18n.ts'
@@ -45,12 +45,18 @@ interface State {
   sync: SyncInfo | null
   theme: Theme
   wardrobe: WardrobeState
-  media: Media | null
   /** null = noch nicht geladen */
   news: NewsItem[] | null
+  /** Datum der zuletzt gelesenen Meldung. Ist eine neuer, bekommt das Zeichen oben einen Punkt. */
+  newsSeen: string
   socialsOpen: boolean
   /** Freund, dessen Verlauf offen ist */
   socialsFriend: string | null
+}
+
+const NEWS_SEEN = 'news-seen'
+function readNewsSeen(): string {
+  try { return localStorage.getItem(NEWS_SEEN) ?? '' } catch { return '' }
 }
 
 export const useStore = create<State>(() => ({
@@ -81,8 +87,8 @@ export const useStore = create<State>(() => ({
   sync: null,
   theme: 'winter',
   wardrobe: { looks: [], worn: null, capes: [] },
-  media: null,
   news: null,
+  newsSeen: readNewsSeen(),
   socialsOpen: false,
   socialsFriend: null
 }))
@@ -151,6 +157,13 @@ export const loadOffers = async (refresh = false): Promise<void> => {
   // Ohne Internet und ohne gespeicherte Liste gibt es eben nichts zu installieren.
   const offers = await api.listNavira(refresh).catch(() => null)
   if (offers) set({ offers })
+}
+
+export function markNewsSeen(): void {
+  const newest = useStore.getState().news?.find((n) => n.source !== 'snapshot')?.date
+  if (!newest) return
+  try { localStorage.setItem(NEWS_SEEN, newest) } catch { /* Der Punkt kommt dann beim nächsten Start wieder. */ }
+  set({ newsSeen: newest })
 }
 
 export const loadNews = async (refresh = false): Promise<void> => set({ news: await api.listNews(refresh) })
@@ -251,18 +264,17 @@ export async function init(): Promise<void> {
   })
   on('theme', applyTheme)
   on('wardrobe', (wardrobe) => set({ wardrobe }))
-  on('media', (media) => set({ media }))
   on('maximized', (maximized) => set({ maximized }))
 
   await attempt(t('Launcher konnte nicht vollständig laden'), async () => {
-    const [profiles, settings, system, accounts, games, logs, update, socials, sync, theme, wardrobe, media] = await Promise.all([
-      api.listProfiles(), api.getSettings(), api.getSystemInfo(), api.listAccounts(), api.getGameStates(), api.getLogs(), api.getUpdateState(), api.getSocials(), api.getSync(), api.getTheme(), api.getWardrobe(), api.getMedia()
+    const [profiles, settings, system, accounts, games, logs, update, socials, sync, theme, wardrobe] = await Promise.all([
+      api.listProfiles(), api.getSettings(), api.getSystemInfo(), api.listAccounts(), api.getGameStates(), api.getLogs(), api.getUpdateState(), api.getSocials(), api.getSync(), api.getTheme(), api.getWardrobe()
     ])
     applyLanguage(settings)
     applyTheme(theme)
     // Während des Ladens können schon Zeilen per Ereignis angekommen sein.
     const known = new Set(logs.map((l) => l.id))
-    set((s) => ({ profiles, settings, system, accounts, update, socials, sync, wardrobe, media, logs: [...logs, ...s.logs.filter((l) => !known.has(l.id))], games: Object.fromEntries(games.map((g) => [g.key, g])) }))
+    set((s) => ({ profiles, settings, system, accounts, update, socials, sync, wardrobe, logs: [...logs, ...s.logs.filter((l) => !known.has(l.id))], games: Object.fromEntries(games.map((g) => [g.key, g])) }))
   })
   set({ ready: true })
   void api.rendererReady()

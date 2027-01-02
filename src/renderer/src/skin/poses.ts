@@ -5,10 +5,13 @@ export interface Pose { limbs: Record<Limb, [number, number, number]>; lift: num
 
 export const EMOTES = ['idle', 'wave', 'walk', 'run', 'dance', 'cheer', 'clap', 'bow', 'jump', 'spin', 'sit', 'zombie'] as const
 export type Emote = (typeof EMOTES)[number]
+/** Kleine Regungen zwischendurch, die nicht in der Auswahl stehen */
+export const AMBIENT = ['look', 'stretch', 'shift'] as const
+export type Motion = Emote | (typeof AMBIENT)[number]
 
 /** Dauer in Sekunden. Was nicht hier steht, läuft weiter, bis etwas anderes gewählt wird. */
-const LENGTH: Partial<Record<Emote, number>> = { wave: 2.6, cheer: 2.4, clap: 2.4, bow: 2.2, jump: 1.1, spin: 1.1 }
-export const emoteLength = (emote: Emote): number => LENGTH[emote] ?? Infinity
+const LENGTH: Partial<Record<Motion, number>> = { look: 3.6, stretch: 2.8, shift: 2.6, wave: 2.6, cheer: 2.4, clap: 2.4, bow: 2.2, jump: 1.1, spin: 1.1 }
+export const emoteLength = (emote: Motion): number => LENGTH[emote] ?? Infinity
 
 const { sin, cos, PI, abs, max, min } = Math
 const smooth = (x: number): number => { const k = min(1, max(0, x)); return k * k * (3 - 2 * k) }
@@ -16,7 +19,7 @@ const smooth = (x: number): number => { const k = min(1, max(0, x)); return k * 
 export const emptyPose = (): Pose => ({ limbs: Object.fromEntries(LIMBS.map((l) => [l, [0, 0, 0]])) as unknown as Pose['limbs'], lift: 0, yaw: 0, lean: 0 })
 
 /** t: Sekunden seit Beginn der Bewegung, clock: Sekunden überhaupt, damit das Atmen nie springt */
-export function poseFor(emote: Emote, t: number, clock: number): Pose {
+export function poseFor(emote: Motion, t: number, clock: number): Pose {
   const pose = emptyPose()
   const { limbs } = pose
   const breath = sin(clock * 1.7)
@@ -25,7 +28,34 @@ export function poseFor(emote: Emote, t: number, clock: number): Pose {
   limbs.head = [0.02 * breath, 0.05 * sin(clock * 0.6), 0]
   limbs.cape = [0.13 + 0.03 * sin(clock * 1.3), 0, 0]
 
-  if (emote === 'walk' || emote === 'run') {
+  if (emote === 'idle' || emote === 'look' || emote === 'stretch' || emote === 'shift') {
+    // Locker stehen: Das Gewicht wandert langsam von einem Bein aufs andere.
+    const weight = sin(clock * 0.55)
+    limbs.rightLeg = [0.05, 0.06, -0.045]
+    limbs.leftLeg = [-0.07, -0.06, 0.05]
+    limbs.body = [0.012 * breath, 0, 0.018 * weight]
+    limbs.rightArm = [0.07 + 0.04 * breath, 0, -0.1 - 0.03 * breath - 0.015 * weight]
+    limbs.leftArm = [-0.05 - 0.04 * breath, 0, 0.1 + 0.03 * breath - 0.015 * weight]
+    limbs.head[2] = -0.02 * weight
+  }
+  if (emote === 'look') {
+    const side = smooth(t / 0.5) * smooth((1.7 - t) / 0.4) - smooth((t - 1.6) / 0.5) * smooth((3.5 - t) / 0.5)
+    limbs.head[1] += 0.75 * side
+    limbs.head[0] -= 0.08 * abs(side)
+    limbs.body[1] = 0.14 * side
+  } else if (emote === 'stretch') {
+    const up = smooth(t / 0.8) * smooth((2.7 - t) / 0.8)
+    limbs.rightArm = [-0.25 * up, 0, -0.1 - 2.75 * up]
+    limbs.leftArm = [-0.25 * up, 0, 0.1 + 2.75 * up]
+    limbs.head[0] -= 0.3 * up
+    limbs.body = [-0.1 * up, 0, 0.05 * up * sin(t * 2.4)]
+    pose.lift = 0.5 * up
+  } else if (emote === 'shift') {
+    const k = smooth(t / 0.5) * smooth((2.5 - t) / 0.5)
+    limbs.rightLeg = [0.05 - 0.28 * k * abs(sin(t * 5)), 0.06, -0.045]
+    limbs.rightArm = [0.07 - 0.55 * k, 0, -0.1 + 0.25 * k]
+    limbs.head[0] += 0.18 * k
+  } else if (emote === 'walk' || emote === 'run') {
     const fast = emote === 'run'
     const swing = sin(t * (fast ? 11 : 6.2)) * (fast ? 1.05 : 0.62)
     limbs.rightLeg = [swing, 0, 0]

@@ -29,13 +29,21 @@ $sent = ''
 while ($true) {
   $session = $null
   try { $session = $manager.GetCurrentSession() } catch {}
+  # Ist das hier angehalten, läuft aber woanders etwas, zählt das.
+  try {
+    if (-not $session -or [string]$session.GetPlaybackInfo().PlaybackStatus -ne 'Playing') {
+      foreach ($other in $manager.GetSessions()) { if ([string]$other.GetPlaybackInfo().PlaybackStatus -eq 'Playing') { $session = $other; break } }
+    }
+  } catch {}
   if ($line.IsCompleted) {
     if ($null -eq $line.Result) { exit }
     try {
-      switch ($line.Result) {
+      $words = $line.Result -split ' '
+      switch ($words[0]) {
         'toggle' { $null = $session.TryTogglePlayPauseAsync() }
         'next' { $null = $session.TrySkipNextAsync() }
         'previous' { $null = $session.TrySkipPreviousAsync() }
+        'seek' { $null = $session.TryChangePlaybackPositionAsync([long]$words[1] * 10000000) }
       }
     } catch {}
     $line = $reader.ReadLineAsync()
@@ -45,7 +53,8 @@ while ($true) {
     try {
       $info = Await ($session.TryGetMediaPropertiesAsync()) $propertiesType
       $time = $session.GetTimelineProperties()
-      $playing = [string]$session.GetPlaybackInfo().PlaybackStatus -eq 'Playing'
+      $state = $session.GetPlaybackInfo()
+      $playing = [string]$state.PlaybackStatus -eq 'Playing'
       if ($info.Title) {
         $key = $info.Title + '|' + $info.Artist
         if ($key -ne $song) { $song = $key; $cover = $null; $tries = 0 }
@@ -63,6 +72,7 @@ while ($true) {
         $out = [ordered]@{
           title = [string]$info.Title; artist = [string]$info.Artist; app = [string]$session.SourceAppUserModelId; playing = $playing
           position = [Math]::Round([Math]::Max(0, [Math]::Min($position, $time.EndTime.TotalSeconds))); duration = [Math]::Round($time.EndTime.TotalSeconds)
+          seek = [bool]$state.Controls.IsPlaybackPositionEnabled
           cover = $(if ($null -eq $cover) { $null } elseif ($sent -eq $key) { 'same' } else { $cover })
         } | ConvertTo-Json -Compress
         if ($null -ne $cover) { $sent = $key }

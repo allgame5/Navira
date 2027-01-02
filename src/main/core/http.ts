@@ -95,7 +95,10 @@ async function downloadOnce(task: DownloadTask, signal: AbortSignal | undefined,
     const hash = createHash(task.sha256 ? 'sha256' : 'sha1')
     const file = await open(temp, 'w')
     try {
+      let received = 0
       for await (const chunk of res.body) {
+        // Mehr als angekündigt: falsche Datei. Abbrechen, bevor sie die Festplatte füllt.
+        if (task.size !== undefined && (received += chunk.byteLength) > task.size) throw new Error(t('Prüfsumme stimmt nicht: {0}', task.url))
         clearTimeout(timer)
         timer = setTimeout(() => stall.abort(), STALL_MS)
         hash.update(chunk)

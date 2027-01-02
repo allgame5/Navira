@@ -5,7 +5,7 @@ import { t } from '../../../shared/i18n.ts'
 import { Logo } from '../components/Logo.tsx'
 import { Empty, IconButton, Page, Segmented } from '../components/ui.tsx'
 import { formatDate } from '../format.ts'
-import { api, attempt, loadNews, useStore } from '../store.ts'
+import { api, attempt, loadNews, markNewsSeen, useStore } from '../store.ts'
 
 type Filter = 'all' | NewsItem['source']
 
@@ -54,6 +54,7 @@ export function News() {
     setLoading(false)
   }
   useEffect(() => void load(false), [])
+  useEffect(markNewsSeen, [news])
 
   // In „Alle“ würden die vielen Snapshots den Rest verdrängen.
   const shown = (news ?? []).filter((n) => (filter === 'all' ? n.source !== 'snapshot' : n.source === filter))

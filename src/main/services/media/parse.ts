@@ -6,6 +6,7 @@ export interface RawMedia {
   playing: boolean
   position: number
   duration: number
+  seek: boolean
   cover: string | null
 }
 
@@ -31,7 +32,7 @@ export function parseLine(line: string): RawMedia | null | undefined {
     if (typeof o.title !== 'string' || !o.title) return undefined
     return {
       title: o.title, artist: String(o.artist ?? ''), app: appName(String(o.app ?? '')), playing: o.playing === true,
-      position: Number(o.position) || 0, duration: Number(o.duration) || 0, cover: typeof o.cover === 'string' ? o.cover : null
+      position: Number(o.position) || 0, duration: Number(o.duration) || 0, seek: o.seek === true, cover: typeof o.cover === 'string' ? o.cover : null
     }
   } catch {
     return undefined
@@ -48,7 +49,7 @@ export function parseMpris(name: string, output: string): RawMedia | null {
     const artist = value('xesam:artist')
     return {
       title: String(title), artist: Array.isArray(artist) ? artist.join(', ') : String(artist ?? ''), app: appName(name), playing: status === 'Playing',
-      position: Math.round(Number(position) / 1e6) || 0, duration: Math.round(Number(value('mpris:length') ?? 0) / 1e6) || 0, cover: value('mpris:artUrl') ?? null
+      position: Math.round(Number(position) / 1e6) || 0, duration: Math.round(Number(value('mpris:length') ?? 0) / 1e6) || 0, seek: Number(value('mpris:length') ?? 0) > 0, cover: value('mpris:artUrl') ?? null
     }
   } catch {
     return null

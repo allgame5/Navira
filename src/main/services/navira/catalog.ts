@@ -63,12 +63,13 @@ function validFile(f: any): boolean {
   return trusted && /^(mods\/[^\\/:*?"<>|]+\.jar|(resourcepacks|shaderpacks)\/[^\\/:*?"<>|]+\.zip)$/.test(f.path)
 }
 
+/** -XX:OnError und Verwandte starten beliebige Programme, -XX:Flags lädt weitere Argumente nach. */
 function validPreset(p: any): boolean {
   if (p === undefined) return true
   if (!p || typeof p !== 'object') return false
   const options = Object.entries(p.options ?? {})
   return (p.ramMb === undefined || (Number.isSafeInteger(p.ramMb) && p.ramMb >= 1024)) &&
-    (p.jvmArgs === undefined || (typeof p.jvmArgs === 'string' && p.jvmArgs.split(/\s+/).every((a: string) => !a || /^-(XX:|D)/.test(a)))) &&
+    (p.jvmArgs === undefined || (typeof p.jvmArgs === 'string' && p.jvmArgs.split(/\s+/).every((a: string) => !a || /^-(XX:(?!On|Flags|VMOptionsFile)|D)/.test(a)))) &&
     options.every(([k, v]) => /^[\w.:-]+$/.test(k) && typeof v === 'string' && !/[\r\n]/.test(v)) &&
     (p.files === undefined || (Array.isArray(p.files) && p.files.every((f: any) =>
       typeof f?.text === 'string' && typeof f.path === 'string' && !f.path.includes('..') && /^config\/[\w./ -]+\.(json5?|jsonc|toml|properties|cfg|conf|ya?ml|txt)$/.test(f.path))))

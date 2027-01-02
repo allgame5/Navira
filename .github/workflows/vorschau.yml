@@ -52,3 +52,19 @@ jobs:
           node-version: 24
       - name: Musikabfrage läuft unter Windows
         run: node tests/vorschau/windows-musik.mjs
+
+  # Die gepackte App, so wie sie ausgeliefert wird: Startet sie, und lässt sie sich nicht als Node missbrauchen?
+  gepackt:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run dist:dir
+      - name: App startet und ist abgesichert
+        shell: pwsh
+        run: node tests/vorschau/gepackt.mjs

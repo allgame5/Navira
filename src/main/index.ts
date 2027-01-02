@@ -21,7 +21,7 @@ import { initSocials, syncSocials } from './services/socials.ts'
 import { initSync, startSync } from './services/sync.ts'
 import { checkForUpdate, initUpdater } from './services/updater.ts'
 import { setWardrobeListener } from './services/wardrobe.ts'
-import { createMainWindow, fadeIn, isTrusted, loadMain, openSplash } from './windows.ts'
+import { createMainWindow, fadeIn, isTrusted, loadMain, lockDown, openSplash } from './windows.ts'
 import { setLanguage, t } from '../shared/i18n.ts'
 
 
@@ -130,6 +130,7 @@ function connectServices(rendererReady: () => void): void {
 
 /** Ladescreen zeigen, alles vorbereiten, dann Login-Screen oder Hauptansicht einblenden. */
 async function boot(): Promise<void> {
+  lockDown()
   initPaths(app.getPath('userData'))
   setLanguage(getSettings().language)
   const splash = await openSplash()

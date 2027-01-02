@@ -11,6 +11,16 @@ module.exports = {
   productName: 'Navira Launcher',
   directories: { output: 'release', buildResources: 'build' },
   files: ['out/**/*', 'package.json'],
+  // Abschalten, was die fertige App nicht braucht: Sonst ließe sie sich von anderen Programmen als nacktes Node starten
+  // und käme so an die gespeicherte Anmeldung. Veränderte Programmdateien (app.asar) starten nicht mehr.
+  electronFuses: {
+    runAsNode: false,
+    enableNodeOptionsEnvironmentVariable: false,
+    enableNodeCliInspectArguments: false,
+    enableEmbeddedAsarIntegrityValidation: true,
+    onlyLoadAppFromAsar: true,
+    resetAdHocDarwinSignature: true
+  },
   publish: repo ? { provider: 'github', owner, repo, releaseType: 'release' } : null,
   // Der Changelog landet in der latest.yml und damit im Update-Banner.
   releaseInfo: { releaseNotesFile: 'release-notes.md' },

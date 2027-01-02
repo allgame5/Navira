@@ -92,7 +92,7 @@ test('Voreinstellungen: nichts außerhalb von config, keine fremden Java-Argumen
   assert.doesNotThrow(check({}))
   for (const bad of [
     { files: [{ path: 'config/../x.json', text: '' }] }, { files: [{ path: 'mods/x.txt', text: '' }] }, { files: [{ path: 'config/x.exe', text: '' }] },
-    { jvmArgs: '-javaagent:x.jar' }, { options: { fov: 'a\nb' } }, { options: { fov: 1 } }, { ramMb: 10 }
+    { jvmArgs: '-javaagent:x.jar' }, { jvmArgs: '-XX:OnOutOfMemoryError=calc' }, { jvmArgs: '-XX:Flags=x' }, { options: { fov: 'a\nb' } }, { options: { fov: 1 } }, { ramMb: 10 }
   ]) assert.throws(check(bad))
 })
 

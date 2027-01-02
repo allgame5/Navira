@@ -54,6 +54,9 @@ hochgeladen sind.
 - **Changelog:** Im Launcher unter „Was ist neu“ erscheinen die Commit-Nachrichten seit dem letzten Release. Ist
   `build/release-notes.md` seitdem geändert, erscheint stattdessen dieser Text.
 - **Push ohne Release:** `[skip ci]` in die Commit-Nachricht schreiben.
+- **Virenprüfung:** Ist unter *Settings → Secrets and variables → Actions* ein `VT_API_KEY` hinterlegt, schickt die
+  Action jeden Installer nach dem Veröffentlichen an VirusTotal. Die Download-Seite der Website verlinkt den Bericht
+  über die Prüfsumme der Datei. Ohne Schlüssel entfällt der Schritt, das Release läuft unverändert durch.
 
 Das Repository steht in der `package.json` unter `repository` und muss öffentlich sein.
 

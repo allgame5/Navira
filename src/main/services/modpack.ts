@@ -17,7 +17,7 @@ const LOADER_KEYS: Record<string, Loader> = {
 }
 
 /** So viel dürfen die beiliegenden Dateien entpackt belegen. Ein winziges Archiv kann sonst den Arbeitsspeicher füllen. */
-const MAX_UNPACKED = 2 << 30 >>> 0
+const MAX_UNPACKED = 2 * 1024 ** 3
 
 export interface PackIndex {
   formatVersion: number

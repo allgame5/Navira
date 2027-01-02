@@ -36,7 +36,7 @@ test('Alte Forge-Profile übernehmen Vanilla-Einträge samt Natives', () => {
 
 test('Modpack: Version, Loader, Downloads und Overrides', () => {
   const dir = join(tmpdir(), 'pack')
-  const file = (path: string, url: string, client = 'required') => ({ path, hashes: { sha1: 'x' }, env: { client }, downloads: [url], fileSize: 1 })
+  const file = (path: string, url: string, client = 'required', sha1 = 'a'.repeat(40)) => ({ path, hashes: { sha1 }, env: { client }, downloads: [url], fileSize: 1 })
   const zip = (files: object[]) => zipSync({
     'modrinth.index.json': strToU8(JSON.stringify({ formatVersion: 1, game: 'minecraft', name: 'P', dependencies: { minecraft: '1.20.1', forge: '47.4.0' }, files })),
     'overrides/config/a.txt': strToU8('alt'), 'client-overrides/config/a.txt': strToU8('neu')
@@ -47,6 +47,7 @@ test('Modpack: Version, Loader, Downloads und Overrides', () => {
   assert.equal(new TextDecoder().decode(pack.extra.at(-1)![1]), 'neu')
   assert.throws(() => readPack(zip([file('../../boese.jar', 'https://cdn.modrinth.com/x')]), dir), /Pfad/)
   assert.throws(() => readPack(zip([file('mods/a.jar', 'https://example.com/a.jar')]), dir))
+  assert.throws(() => readPack(zip([file('mods/a.jar', 'https://cdn.modrinth.com/x', 'required', '')]), dir))
 })
 
 test('Profile aus 1.3.0 behalten Loader-Version und Platz auf der Startseite', () => {
